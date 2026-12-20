@@ -35,6 +35,10 @@ project:
     - file: docs/source/cookbook.md
       children:
         - file: docs/source/scripting.md
+          children:
+            # The generated page's own heading is "Modules"
+            - file: docs/source/scripting-api.md
+              title: Scripting API
     - file: CONTRIBUTING.md
     - file: CHANGELOG.md
 
