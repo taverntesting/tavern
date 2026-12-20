@@ -21,7 +21,7 @@ keywords = ["testing", "pytest"]
 
 name = "tavern"
 description = "Simple testing of RESTful APIs"
-version = "4.0.0"
+version = "4.0.1"
 
 dependencies = [
     "PyYAML>=6.0.1,<7",

@@ -1,5 +1,7 @@
 # Changelog
 
+## 4.0.1           fix docs (2026-12-20)
+
 # 4.0.0           Scripting pipelines (2026-12-20)
 
 ## 3.7.3           Allow newer versionf oy python-box (2026-12-20)
