@@ -1,5 +1,7 @@
 # Changelog
 
+## 4.0.2           fix docs (2026-12-20)
+
 ## 4.0.1           fix docs (2026-12-20)
 
 # 4.0.0           Scripting pipelines (2026-12-20)
