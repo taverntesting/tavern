@@ -408,7 +408,7 @@ Execute a test stage by its ID:
 ```starlark
 load("@tavern_helpers.star", "run_stage")
 
-# Basic usage
+# Basic usage. If the stage fails, the test fails here and the rest of the script does not run
 resp = run_stage("stage_id")
 
 # Continue even if stage fails, fall back to login if necessary
@@ -491,16 +491,18 @@ Log messages to stdout at INFO level:
 
 ```starlark
 log("Starting pipeline execution")
-log("Stage completed with status: " + resp.status_code)
+log("Stage completed with status: " + str(resp.status_code))
 ```
 
 ### `fail()`
 
-Explicitly fail the test with a message:
+Explicitly fail the test with a message. A stage that fails already fails the test, so `resp.failed` only needs checking
+after `run_stage(..., continue_on_fail=True)`:
 
 ```starlark
-if resp.failed:
-    fail("Stage failed unexpectedly")
+resp = run_stage("get_job")
+if resp.body["status"] == "FAILED":
+    fail("Job failed: " + resp.body["message"])
 ```
 
 ## Working with Included Stages
@@ -519,11 +521,8 @@ control_flow: |
   load("@tavern_helpers.star", "run_stage")
 
   # Run stages defined in stages.yaml
-  resp = run_stage("get-cookie-included")
-  resp = run_stage("echo-value-included")
-
-  if resp.failed:
-    fail("Included stage failed")
+  run_stage("get-cookie-included")
+  run_stage("echo-value-included")
 ```
 
 Stages defined in global configuration are also available:
@@ -578,8 +577,6 @@ control_flow: |
 
   # Get data
   resp = run_stage("get_regex_data")
-  if resp.failed:
-    fail("get_regex_data stage failed")
 
   # Extract version: v2.5.1 -> capture major version "2"
   version_match = re.search("v(\\d+)\\.", resp.body)
@@ -600,13 +597,11 @@ control_flow: |
   server_name = server_match.groups[0]
 
   # Pass extracted values via extra_vars
-  resp = run_stage("verify_extracted", extra_vars={
+  run_stage("verify_extracted", extra_vars={
     "major_version": major_version,
     "token_id": token_id,
     "server_name": server_name
   })
-  if resp.failed:
-    fail("verify_extracted stage failed")
 ```
 
 ### Retry and Polling

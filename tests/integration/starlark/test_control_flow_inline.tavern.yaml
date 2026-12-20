@@ -39,14 +39,10 @@ control_flow: |
   load("@tavern_helpers.star", "run_stage")
 
   # First run the get_cookie stage
-  resp = run_stage("get_cookie")
+  run_stage("get_cookie")
 
   # Then run the echo_value stage
-  resp = run_stage("echo_value")
-
-  # success
-  if resp.failed:
-    fail("echoing did not succeed")
+  run_stage("echo_value")
 
 ---
 test_name: Test control_flow with inline Starlark - included stages
@@ -61,14 +57,10 @@ control_flow: |
   load("@tavern_helpers.star", "run_stage")
 
   # First run the get_cookie stage
-  resp = run_stage("get-cookie-included")
+  run_stage("get-cookie-included")
 
   # Then run the echo_value stage
-  resp = run_stage("echo-value-included")
-
-  # success
-  if resp.failed:
-    fail("echoing did not succeed")
+  run_stage("echo-value-included")
 
 ---
 test_name: Test control_flow with inline Starlark - globally included stages
@@ -114,8 +106,6 @@ control_flow: |
 
   # Get regex test data
   resp = run_stage("get_regex_data")
-  if resp.failed:
-    fail("get_regex_data stage failed")
 
   # Extract version number using regex: v2.5.1 -> capture major version
   version_match = re.search("v(\\d+)\\.", resp.body)
@@ -136,13 +126,11 @@ control_flow: |
   server_name = server_match.groups[0]
 
   # Use extracted values in next stage via extra_vars
-  resp = run_stage("verify_extracted", extra_vars={
+  run_stage("verify_extracted", extra_vars={
     "major_version": major_version,
     "token_id": token_id,
     "server_name": server_name
   })
-  if resp.failed:
-    fail("verify_extracted stage failed")
 
 ---
 test_name: test for loop with retry
