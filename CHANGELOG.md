@@ -1,5 +1,9 @@
 # Changelog
 
+# 4.0.0           Scripting pipelines (2026-12-20)
+
+## 3.7.3           Allow newer versionf oy python-box (2026-12-20)
+
 ## 3.7.2           Fix pytest 9.2+ imports (2026-10-28)
 
 ## 3.7.1           Prevent MQTT message being full from blocking the loop (2026-10-17)
