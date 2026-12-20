@@ -9,6 +9,30 @@ version bump.**
 **This should also only be used when other control flow options are not suitable. Using scripting can make tests harder
 to debug, but can be useful for more complex test scenarios.**
 
+**TL;DR**: add an `if` key to a stage to run it only when a [Starlark expression](#per-stage-expressions) is `True`, and
+run pytest with `--tavern-experimental-starlark-pipeline`:
+
+```yaml
+stages:
+  - name: Count the existing users
+    request:
+      url: "{global_host}/users/count"
+      method: GET
+    response:
+      status_code: 200
+      save:
+        json:
+          n_users: count
+
+  - name: Only clean up if there are any users
+    if: "{n_users} > 0"
+    request:
+      url: "{global_host}/users/cleanup"
+      method: POST
+    response:
+      status_code: 200
+```
+
 ## What problem is this trying to solve?
 
 In GitHub actions, stage execution is sequential (like Tavern) but stages can be conditionally executed based on
