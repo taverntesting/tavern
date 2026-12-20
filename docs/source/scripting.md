@@ -439,12 +439,26 @@ resp = run_stage("verify_data", extra_vars={
 - `.request_vars`: Variables captured during request execution
 - `.stage_name`: Name of the executed stage
 
-The struct also has properties specific to the response type, currently only available for HTTP responses:
+The struct also has properties specific to the response type. For HTTP responses:
 
 - `.body`: Response body (parsed JSON if `Content-Type` is `application/json`, otherwise raw bytes)
 - `.status_code`: HTTP status code
 - `.headers`: Response headers
 - `.cookies`: Response cookies
+
+For gRPC responses, with the same names as the keys in the `grpc_response` block:
+
+- `.status`: Name of the status code, such as `"OK"` or `"NOT_FOUND"`
+- `.error_message`: Error message of the response (an empty string if there is none)
+- `.body`: Response message as a dict, or `None` if the status is not `OK`
+- `.details`: List of the [rich error details](grpc.md) attached to the response, each one a dict with an `@type` key.
+  Empty if there are none, or if they could not be decoded
+
+```starlark
+resp = run_stage("say_hello")
+if resp.status != "OK" or resp.body["message"] != "Hello, John!":
+    fail("unexpected response: " + resp.status)
+```
 
 ### Regex Functions
 
@@ -640,12 +654,13 @@ control_flow: |
 
 ## Current Limitations
 
-### HTTP-Only Support
+### HTTP and gRPC Only
 
-**Important:** Starlark control flow currently only works with HTTP/REST tests. Other protocol backends (MQTT, gRPC,
+**Important:** Starlark control flow currently only works with HTTP/REST and gRPC tests. Other protocol backends (MQTT,
 GraphQL) are not yet supported.
 
-Attempting to use `run_stage()` - or `retry_until`/`fail_if` - with non-HTTP stages will raise a `NotImplementedError`.
+Attempting to use `run_stage()` - or `retry_until`/`fail_if` - with MQTT or GraphQL stages will raise a
+`NotImplementedError`.
 The `if` key works with any backend, as it only sees test variables.
 
 ### Error Messages
@@ -698,7 +713,7 @@ includes, regex extraction, retry patterns, and the per-stage `if`/`retry_until`
 - Add more library functions. Currently only `re` is available, starlark-go
   has [starlib](https://github.com/qri-io/starlib) which exposes a lot of useful functions (math, hashing, base64,
   etc).
-- Support MQTT, gRPC, GraphQL. This becomes a bit more complicated with the new custom backend functionality.
+- Support MQTT, GraphQL. This becomes a bit more complicated with the new custom backend functionality.
 - Make error messages more helpful.
 - Add more helper functions (ensure JWT is valid, sleeping (time module?), etc).
     - Make this auto-export functions into either this document with mkdocstrings into

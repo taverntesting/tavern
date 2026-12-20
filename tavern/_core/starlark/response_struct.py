@@ -1,12 +1,19 @@
 """Conversion of a plugin response object into a dict for use in Starlark."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import requests
 
+if TYPE_CHECKING:
+    from tavern._plugins.grpc.request import WrappedFuture
+
+# The plugin responses which can be used from Starlark. WrappedFuture is only imported for
+# type checking because the 'grpc' extra is optional - a 'type' alias is not evaluated at runtime
+type StarlarkResponse = requests.Response | WrappedFuture
+
 
 def create_response_struct(
-    response: Any | None,
+    response: "StarlarkResponse | None",
     *,
     success: bool,
     request_vars: dict[str, Any],
@@ -60,6 +67,57 @@ def create_response_struct(
         )
         return base_dict
 
+    if (grpc_values := _grpc_response_values(response)) is not None:
+        base_dict.update(grpc_values)
+        return base_dict
+
     raise NotImplementedError(
-        f"gRPC, MQTT, etc. are not supported yet. Got {type(response)}"
+        f"MQTT, GraphQL, etc. are not supported yet. Got {type(response)}"
     )
+
+
+def _grpc_response_values(response: "StarlarkResponse") -> dict[str, Any] | None:
+    """Convert a gRPC response into a dict of Starlark-safe values.
+
+    The keys have the same names as the ones in the 'grpc_response' block of a stage.
+
+    Returns:
+        dict of response values, or None if this is not a gRPC response
+    """
+    try:
+        import grpc
+        from google.protobuf import json_format
+
+        from tavern._plugins.grpc.request import WrappedFuture
+        from tavern._plugins.grpc.response import get_error_details
+    except ImportError:
+        # The 'grpc' extra is not installed, so this cannot be a gRPC response
+        return None
+
+    if not isinstance(response, WrappedFuture):
+        return None
+
+    call = response.response
+
+    try:
+        body = json_format.MessageToDict(
+            call.result(),
+            always_print_fields_with_no_presence=True,
+            preserving_proto_field_name=True,
+        )
+    except grpc.RpcError:
+        # A non-OK response has no message attached to it
+        body = None
+
+    try:
+        details = get_error_details(call) or []
+    except (ValueError, json_format.Error, TypeError):
+        # The details do not match the status, or are of a type which was never loaded
+        details = []
+
+    return {
+        "status": call.code().name,
+        "error_message": call.details() or "",
+        "body": body,
+        "details": details,
+    }

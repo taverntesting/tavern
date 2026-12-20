@@ -52,6 +52,12 @@ For HTTP responses, also includes:
     - headers: Response headers
     - cookies: Response cookies
 
+For gRPC responses, also includes:
+    - status: Name of the status code, such as "OK" or "NOT\_FOUND"
+    - error\_message: Error message of the response
+    - body: Response message as a dict, or None if the status is not OK
+    - details: List of the rich error details attached to the response
+
 **Examples:**
 
 ```python
