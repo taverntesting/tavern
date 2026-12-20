@@ -76,7 +76,7 @@ def _check_and_format_values(to_format: str, box_vars: Box) -> str:
                     type(would_replace),
                 )
 
-    return to_format.format(**box_vars)
+    return to_format.format_map(box_vars)
 
 
 def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:

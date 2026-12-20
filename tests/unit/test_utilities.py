@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 import yaml
+from box import Box
 
 from tavern._core import exceptions
 from tavern._core.dict_util import (
@@ -417,6 +418,15 @@ class TestFormatKeys:
         assert formatted == final_value
         formatted_2 = format_keys(formatted, {})
         assert formatted_2 == final_value
+
+    def test_format_with_default_box(self):
+        """A default_box returns an empty Box for a missing key without storing it
+        (python-box 8), so formatting must look keys up instead of unpacking them.
+        This is what collection does with --collect-only."""
+        to_format = {"a": "{tavern.env_vars.MISSING}"}
+
+        formatted = format_keys(to_format, Box(default_box=True))
+        assert formatted == {"a": "{}"}
 
 
 class TestRecurseAccess:
