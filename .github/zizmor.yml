@@ -6,6 +6,6 @@ rules:
       - main.yml
   cache-poisoning:
     # main.yml runs on tag pushes but doesn't publish anything - releases are
-    # done manually with flit
+    # published by release.yml, which has caching off
     ignore:
       - main.yml

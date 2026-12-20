@@ -77,13 +77,14 @@ pre-commit run --all-files
 
 ## Creating a new release
 
-1. Setup `~/.pypirc` according to the [official instructions](https://packaging.python.org/en/latest/specifications/pypirc/) 
-
 1. Bump the version, update the changelog and tag with
    `./scripts/bump.bash <new-version> --tag-message "<tag-message>"`, then push the commit and the
    tag as instructed (or pass `--push` to have the script do it)
 
-1. Upload to pypi with `flit publish`
+1. Create a GitHub release for the tag with `gh release create <new-version> --notes-from-tag`.
+   Publishing the release starts `.github/workflows/release.yml`, which builds the sdist and wheel
+
+1. Approve the `pypi` deployment on the workflow run to upload to PyPI with attestations
 
 ## Building the documentation
 
