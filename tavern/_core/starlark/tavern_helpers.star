@@ -31,10 +31,8 @@ def run_stage(name, *, continue_on_fail=False, extra_vars=None):
             - cookies: Response cookies
 
     Example:
-        # Run a stage by ID
+        # Run a stage by ID. If the stage fails, the test fails here
         resp = run_stage("get_cookie")
-        if resp.failed:
-            fail("Stage failed")
 
         # Continue on failure
         resp = run_stage("try_login", continue_on_fail=True)

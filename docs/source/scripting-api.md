@@ -4,7 +4,7 @@
 
 - 🅼 [starlark\.tavern\_helpers](#starlark-tavern_helpers)
 
-<a name="starlark-tavern_helpers"></a>
+<span id="starlark-tavern_helpers"></span>
 ## 🅼 starlark\.tavern\_helpers
 
 Tavern helper functions for Starlark scripts\.
@@ -23,7 +23,7 @@ Usage:
 
 ### Functions
 
-<a name="starlark-tavern_helpers-run_stage"></a>
+<span id="starlark-tavern_helpers-run_stage"></span>
 ### 🅵 starlark\.tavern\_helpers\.run\_stage
 
 ```python
@@ -55,10 +55,8 @@ For HTTP responses, also includes:
 **Examples:**
 
 ```python
-# Run a stage by ID
+# Run a stage by ID. If the stage fails, the test fails here
 resp = run_stage("get_cookie")
-if resp.failed:
-    fail("Stage failed")
 
 # Continue on failure
 resp = run_stage("try_login", continue_on_fail=True)
@@ -69,7 +67,7 @@ if resp.failed:
 
 ### Structs
 
-<a name="re"></a>
+<span id="starlark-tavern_helpers-re"></span>
 ### 🆂 re
 
 Regex utilities for pattern matching and text manipulation\.
@@ -100,7 +98,7 @@ new_url = re.sub("OLD", "NEW", original_url)
 
 **Methods:**
 
-<a name="starlark-tavern_helpers-re-match"></a>
+<span id="starlark-tavern_helpers-re-match"></span>
 #### 🅵 starlark\.tavern\_helpers\.re\.match
 
 ```python
@@ -120,7 +118,7 @@ Match a regex pattern at the beginning of string\.
 - groups: List of captured groups
 - start: Start position of match
 - end: End position of match
-<a name="starlark-tavern_helpers-re-search"></a>
+<span id="starlark-tavern_helpers-re-search"></span>
 #### 🅵 starlark\.tavern\_helpers\.re\.search
 
 ```python
@@ -140,7 +138,7 @@ Search for a regex pattern anywhere in string\.
 - groups: List of captured groups
 - start: Start position of match
 - end: End position of match
-<a name="starlark-tavern_helpers-re-sub"></a>
+<span id="starlark-tavern_helpers-re-sub"></span>
 #### 🅵 starlark\.tavern\_helpers\.re\.sub
 
 ```python
@@ -158,7 +156,7 @@ Substitute occurrences of pattern in string\.
 **Returns:**
 
 - String with all occurrences replaced
-<a name="time"></a>
+<span id="starlark-tavern_helpers-time"></span>
 ### 🆂 time
 
 Time utilities for delays and timing operations\.
@@ -180,7 +178,7 @@ for i in range(0, 3):
 
 **Methods:**
 
-<a name="starlark-tavern_helpers-time-sleep"></a>
+<span id="starlark-tavern_helpers-time-sleep"></span>
 #### 🅵 starlark\.tavern\_helpers\.time\.sleep
 
 ```python
