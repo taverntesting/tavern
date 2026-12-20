@@ -30,6 +30,12 @@ def run_stage(name, *, continue_on_fail=False, extra_vars=None):
             - headers: Response headers
             - cookies: Response cookies
 
+        For gRPC responses, also includes:
+            - status: Name of the status code, such as "OK" or "NOT_FOUND"
+            - error_message: Error message of the response
+            - body: Response message as a dict, or None if the status is not OK
+            - details: List of the rich error details attached to the response
+
     Example:
         # Run a stage by ID. If the stage fails, the test fails here
         resp = run_stage("get_cookie")

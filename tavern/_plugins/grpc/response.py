@@ -41,6 +41,39 @@ def _to_grpc_name(status: GRPCCode) -> Union[str, list[str]]:
     raise exceptions.GRPCServiceException(f"unknown status code '{status}'")
 
 
+def get_error_details(grpc_response: GRPCCallFuture) -> list[dict] | None:
+    """Get the 'rich' error details attached to a response
+
+    These are the messages (google.rpc.BadRequest, google.rpc.ErrorInfo, etc.) packed into
+    the google.rpc.Status which the server put into the 'grpc-status-details-bin' trailing
+    metadata, as described in https://grpc.io/docs/guides/error/. Each one is converted to a
+    dict including the '@type' key identifying it.
+
+    Returns:
+        the details, or None if there was no google.rpc.Status in the response
+
+    Raises:
+        ValueError: if the google.rpc.Status does not match the status of the response
+        json_format.Error: if one of the packed messages is not in the descriptor pool, ie the
+            proto defining it was never loaded
+        TypeError: as json_format.Error
+    """
+    status = rpc_status.from_call(grpc_response)
+
+    if status is None:
+        return None
+
+    # Unlike the response body, fields which were not set are left out - the details are
+    # a bag of arbitrary messages, so making the user spell out every unset field of
+    # every one of them would be unusable with strict key checking turned on
+    as_dict = json_format.MessageToDict(
+        status,
+        preserving_proto_field_name=True,
+    )
+
+    return as_dict.get("details", [])
+
+
 class GRPCResponse(BaseResponse):
     def __init__(
         self,
@@ -104,10 +137,7 @@ class GRPCResponse(BaseResponse):
     def _verify_details(self, grpc_response: GRPCCallFuture) -> None:
         """Check the expected error details against the ones attached to the response
 
-        These are the messages (google.rpc.BadRequest, google.rpc.ErrorInfo, etc.) packed into
-        the google.rpc.Status which the server put into the 'grpc-status-details-bin' trailing
-        metadata, as described in https://grpc.io/docs/guides/error/. Each one is converted to a
-        dict including the '@type' key identifying it.
+        See get_error_details for what the details are.
         """
         expected_details = self.expected["details"]
 
@@ -123,7 +153,7 @@ class GRPCResponse(BaseResponse):
             return
 
         try:
-            status = rpc_status.from_call(grpc_response)
+            details = get_error_details(grpc_response)
         except ValueError as e:
             self._adderr(
                 "the google.rpc.Status in the 'grpc-status-details-bin' trailing metadata does not match the status of the response, so the error details cannot be trusted: %s",
@@ -131,8 +161,11 @@ class GRPCResponse(BaseResponse):
                 e=e,
             )
             return
+        except (json_format.Error, TypeError) as e:
+            self._adderr("unable to parse rich error details from response: %s", e, e=e)
+            return
 
-        if status is None:
+        if details is None:
             if expected_details is not ANYTHING:
                 self._adderr(
                     "expected error details '%s' in the response, but there were none",
@@ -140,21 +173,7 @@ class GRPCResponse(BaseResponse):
                 )
             return
 
-        try:
-            # Unlike the response body, fields which were not set are left out - the details are
-            # a bag of arbitrary messages, so making the user spell out every unset field of
-            # every one of them would be unusable with strict key checking turned on
-            as_dict = json_format.MessageToDict(
-                status,
-                preserving_proto_field_name=True,
-            )
-        except (json_format.Error, TypeError) as e:
-            # Happens if one of the packed messages is not in the descriptor pool, ie the proto
-            # defining it was never loaded
-            self._adderr("unable to parse rich error details from response: %s", e, e=e)
-            return
-
-        self._check_match(expected_details, as_dict.get("details", []), "details")
+        self._check_match(expected_details, details, "details")
 
     def _check_match(self, expected: Any, actual: Any, blockname: str) -> None:
         """Compare part of the response, adding an error if it does not match

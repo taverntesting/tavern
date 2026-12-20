@@ -7,7 +7,7 @@ import pathlib
 from collections.abc import Mapping, MutableMapping
 from contextlib import ExitStack
 from copy import deepcopy
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import box
 
@@ -30,6 +30,9 @@ from .skip import eval_skip
 from .strtobool import strtobool
 from .testhelpers import delay, retry
 from .tincture import Tinctures, get_stage_tinctures
+
+if TYPE_CHECKING:
+    from tavern._core.starlark.response_struct import StarlarkResponse
 
 logger: logging.Logger = logging.getLogger(__name__)
 
@@ -389,7 +392,7 @@ def _check_fail_if(
     fail_if: str,
     stage: Mapping,
     test_block_config: TestConfig,
-    response: Any,
+    response: "StarlarkResponse | None",
     *,
     success: bool,
 ) -> None:

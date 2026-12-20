@@ -19,6 +19,7 @@ from pytest import MarkGenerator
 from tavern._core import exceptions
 from tavern._core.loader import _RegexSearchSentinel
 from tavern._core.pytest.config import TestConfig
+from tavern._core.starlark.response_struct import create_response_struct
 from tavern._plugins.grpc.client import GRPCClient
 from tavern._plugins.grpc.request import GRPCRequest, WrappedFuture
 from tavern._plugins.grpc.response import GRPCCode, GRPCResponse, _to_grpc_name
@@ -255,6 +256,77 @@ def test_grpc_string_details_is_error_message(
         else:
             with pytest.raises(exceptions.TestFailError, match="number too small!"):
                 resp.verify(future)
+
+
+def test_starlark_response_struct_ok(grpc_client: GRPCClient, includes: TestConfig):
+    """A successful response has its body available in a Starlark script"""
+    spec = GRPCRequestSpec(
+        test_name="Simple service",
+        method="SimpleTest",
+        req=test_services_pb2.DummyRequest(request_id=2),
+    )
+
+    values = create_response_struct(
+        _run(grpc_client, includes, spec),
+        success=True,
+        request_vars={},
+        stage_name="test",
+    )
+
+    assert values["status"] == "OK"
+    assert values["error_message"] == ""
+    assert values["body"] == {"response_id": 3}
+    assert values["details"] == []
+
+
+@pytest.mark.parametrize(
+    "request_id, status, error_message, details",
+    (
+        (
+            10000,
+            "FAILED_PRECONDITION",
+            "number too big!",
+            [
+                {
+                    "@type": "type.googleapis.com/google.rpc.BadRequest",
+                    "field_violations": [
+                        {"field": "request_id", "description": "number too big!"}
+                    ],
+                }
+            ],
+        ),
+        # Details which cannot be decoded, or which do not match the response, are left out
+        (999, "INTERNAL", "unknown detail", []),
+        (998, "INTERNAL", "call message", []),
+    ),
+)
+def test_starlark_response_struct_error(
+    grpc_client: GRPCClient,
+    includes: TestConfig,
+    *,
+    request_id: int,
+    status: str,
+    error_message: str,
+    details: list,
+):
+    """An error response has its status, message and details available in a Starlark script"""
+    spec = GRPCRequestSpec(
+        test_name="Simple service with error",
+        method="SimpleTest",
+        req=test_services_pb2.DummyRequest(request_id=request_id),
+    )
+
+    values = create_response_struct(
+        _run(grpc_client, includes, spec),
+        success=False,
+        request_vars={},
+        stage_name="test",
+    )
+
+    assert values["status"] == status
+    assert values["error_message"] == error_message
+    assert values["body"] is None
+    assert values["details"] == details
 
 
 def pytest_generate_tests(metafunc: MarkGenerator):

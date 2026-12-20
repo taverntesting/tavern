@@ -223,7 +223,7 @@ class TestCreateResponseStruct:
             stage_name="grpc_stage",
         )
 
-        with pytest.raises(NotImplementedError, match="gRPC, MQTT"):
+        with pytest.raises(NotImplementedError, match="MQTT, GraphQL"):
             basic_runner._create_response_struct(stage_response)
 
 

@@ -20,7 +20,7 @@ from .builtins import (
     get_starlark_builtins,
     wrap_callable,
 )
-from .response_struct import create_response_struct
+from .response_struct import StarlarkResponse, create_response_struct
 from .stage_registry import StageRegistry
 from .types import to_starlark
 
@@ -33,13 +33,13 @@ class StageResponse:
 
     Attributes:
         success: True if all verifications passed
-        response: The response body/headers/cookies/status_code
+        response: The response from the plugin that ran the stage, if any
         request_vars: Any variables captured during the request
         stage_name: Name of the stage that was run
     """
 
     success: bool
-    response: Any | None
+    response: "StarlarkResponse | None"
     request_vars: dict[str, Any]
     stage_name: str
 

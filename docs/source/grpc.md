@@ -183,6 +183,11 @@ In earlier versions of Tavern, `details` was a string that Tavern compared with 
 A string `details` still works, but it gives a warning. The next major version will remove it.
 Use `error_message` instead.
 
+### Scripting
+
+The status, error message, body and details of a response can also be read from a Starlark script, or from
+the `retry_until` and `fail_if` keys of a stage. See [scripting](scripting.md).
+
 ## Loading protobuf definitions
 
 There are 3 different ways Tavern will try to load the appropriate proto definitions:
