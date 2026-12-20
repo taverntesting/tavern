@@ -70,8 +70,10 @@ pre-PR check.
 
 Releases: `./scripts/bump.bash <new-version> --tag-message "..."` (runs `uv version`, which updates
 `[project] version` in `pyproject.toml` and re-locks, then commits, tags and regenerates CHANGELOG)
-then `flit publish`. The version literal lives only in `pyproject.toml`; `tavern.__version__` reads it
-back from the installed package metadata.
+then `gh release create <new-version> --notes-from-tag`. Publishing the GitHub release runs
+`.github/workflows/release.yml`, which uploads to PyPI once the `pypi` environment deployment is approved.
+The version literal lives only in `pyproject.toml`; `tavern.__version__` reads it back from the installed
+package metadata.
 
 ## Architecture
 
