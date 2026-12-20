@@ -12,25 +12,51 @@ uv venv
 uv sync --all-extras --all-packages --all-groups   # after any dependency change
 ```
 
-Unit tests (also doctests — `testpaths = ["tavern", "tests/unit"]` with `--doctest-modules`):
+Run the sync after a pull, merge or branch switch that changes `uv.lock` too. `uv run` alone leaves the
+extras at their old versions, which shows up as gRPC version errors when pytest collects the tests.
+
+To resolve a conflict in `uv.lock`, take the whole file from the branch you are merging in, then let uv add
+this branch's dependencies back:
 
 ```bash
-uv run pytest                                       # everything
+git checkout --theirs uv.lock   # in a merge; a rebase swaps the sides, so use --ours
+uv lock
+```
+
+Unit tests, doctests and the main integration suite
+(`testpaths = ["tavern", "tests/unit", "tests/integration"]` with `--doctest-modules`):
+
+```bash
+uv run pytest                                       # everything except the starlark integration tests
 uv run pytest tests/unit/test_core.py               # one file
 uv run pytest tests/unit/test_core.py::TestFoo::test_bar
 uv run tox -c tox.ini -e py3                        # as CI runs it
 ```
 
 Lint/format/typecheck all go through pre-commit hooks (ruff, mypy, prettier, actionlint, zizmor,
-uv-lock).
+uv-lock, starlark-docstring-markdown).
 Use `prek` rather than `pre-commit` when it is installed — `scripts/smoke.bash` picks it automatically:
 
 ```bash
 prek run --all-files          # == tox -e py3check
 ```
 
-Integration tests need Docker; they spin up example servers via `docker compose` and run the real
-`.tavern.yaml` files against them:
+`tests/integration/test_run_integration_suite.py` runs `tests/integration/test_*.tavern.yaml` against a
+Flask server in a background thread, so it needs no Docker. It does not pick up `tests/integration/starlark/`,
+and the default `-m` filter excludes those tests as well. Run them after changing anything in
+`tavern/_core/starlark/`, with the server in a second terminal:
+
+```bash
+uv run flask --app tests/integration/server.py run --port 5003
+
+TAVERN_INTEGRATION_ALLOW_COLLECT=1 TEST_HOST=http://localhost:5003 SECOND_URL_PART=again \
+  PYTHONPATH=tests/integration uv run pytest tests/integration/starlark \
+  --tavern-global-cfg=tests/integration/global_cfg.yaml \
+  --tavern-experimental-starlark-pipeline -m starlark_control_flow
+```
+
+The tox integration envs need Docker; they spin up example servers via `docker compose` and run the real
+`.tavern.yaml` files against them. `py3-generic` includes the starlark tests:
 
 ```bash
 uv run tox -c tox-integration.ini -e py3-generic     # tests/integration
