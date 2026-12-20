@@ -1,5 +1,7 @@
 # Changelog
 
+## 3.7.2           Fix pytest 9.2+ imports (2026-10-28)
+
 ## 3.7.1           Prevent MQTT message being full from blocking the loop (2026-10-17)
 
 # 3.7.0           fix matching list items greedily (2026-09-25)
