@@ -14,7 +14,8 @@ build:
     nodejs: "22"
   commands:
     # Install myst
-    - npm install -g mystmd
+    # Pinned together with site.template in myst.yml: book-theme v2 crashes in its render server
+    - npm install -g mystmd@1.12.0
     # Build the site
     - myst build --html
     # Copy the output to Read the Docs expected location

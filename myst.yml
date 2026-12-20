@@ -39,7 +39,8 @@ project:
     - file: CHANGELOG.md
 
 site:
-  template: book-theme
+  # book-theme v1.4.1. Pinned together with mystmd in .readthedocs.yaml
+  template: https://github.com/myst-templates/book-theme/archive/23f2df5493e23dfb1d9433c8aa64c87beb4232a3.zip
   options:
     favicon: docs/source/_static/favicon.png
     logo: docs/source/_static/favicon.png
