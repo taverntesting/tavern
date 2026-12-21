@@ -49,8 +49,8 @@ an exception\. Default: False
 For HTTP responses, also includes:
     - body: Response body \(parsed JSON if Content-Type is application/json\)
     - status\_code: HTTP status code
-    - headers: Response headers
-    - cookies: Response cookies
+    - headers: Response headers as a dict, with lowercase names
+    - cookies: Response cookies as a dict of name to value
 
 For gRPC responses, also includes:
     - status: Name of the status code, such as "OK" or "NOT\_FOUND"

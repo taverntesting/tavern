@@ -61,8 +61,10 @@ def create_response_struct(
             {
                 "status_code": response.status_code,
                 "body": body,
-                "headers": response.headers,
-                "cookies": response.cookies,
+                # Plain dicts, because Starlark cannot read the requests types. A dict is not
+                # case insensitive, so make the header names predictable
+                "headers": {k.lower(): v for k, v in response.headers.items()},
+                "cookies": requests.utils.dict_from_cookiejar(response.cookies),
             }
         )
         return base_dict

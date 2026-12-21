@@ -442,12 +442,11 @@ resp = run_stage("verify_data", extra_vars={
 The struct also has properties specific to the response type. For HTTP responses:
 
 - `.body` (any JSON type, usually `dict` or `list`): Parsed JSON body if `Content-Type` is `application/json`, otherwise
-  the raw bytes as an opaque object
+  the raw bytes as an [opaque object](#type-restrictions), which can only be passed to the [`re` functions](#regex-functions)
 - `.status_code` (`int`): HTTP status code
-- `.headers` (opaque object): Response headers
-- `.cookies` (opaque object): Response cookies
-
-A script cannot read the contents of an opaque object, see [type restrictions](#type-restrictions).
+- `.headers` (`dict[str, str]`): Response headers. The names are always lowercase, for example
+  `resp.headers["content-type"]`
+- `.cookies` (`dict[str, str]`): Values of the cookies set by the response, by name
 
 For gRPC responses, with the same names as the keys in the `grpc_response` block:
 
