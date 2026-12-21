@@ -436,8 +436,8 @@ resp = run_stage("verify_data", extra_vars={
 
 - `.failed` (bool): `True` if the stage failed
 - `.success` (bool): `True` if the stage succeeded
-- `.request_vars`: Variables captured during request execution
-- `.stage_name`: Name of the executed stage
+- `.request_vars` (`dict`): Variables captured during request execution
+- `.stage_name` (`str`): Name of the executed stage
 
 The struct also has properties specific to the response type. For HTTP responses:
 
