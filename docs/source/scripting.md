@@ -441,17 +441,20 @@ resp = run_stage("verify_data", extra_vars={
 
 The struct also has properties specific to the response type. For HTTP responses:
 
-- `.body`: Response body (parsed JSON if `Content-Type` is `application/json`, otherwise raw bytes)
-- `.status_code`: HTTP status code
-- `.headers`: Response headers
-- `.cookies`: Response cookies
+- `.body` (any JSON type, usually `dict` or `list`): Parsed JSON body if `Content-Type` is `application/json`, otherwise
+  the raw bytes as an opaque object
+- `.status_code` (`int`): HTTP status code
+- `.headers` (opaque object): Response headers
+- `.cookies` (opaque object): Response cookies
+
+A script cannot read the contents of an opaque object, see [type restrictions](#type-restrictions).
 
 For gRPC responses, with the same names as the keys in the `grpc_response` block:
 
-- `.status`: Name of the status code, such as `"OK"` or `"NOT_FOUND"`
-- `.error_message`: Error message of the response (an empty string if there is none)
-- `.body`: Response message as a dict, or `None` if the status is not `OK`
-- `.details`: List of the [rich error details](grpc.md) attached to the response, each one a dict with an `@type` key.
+- `.status` (`str`): Name of the status code, such as `"OK"` or `"NOT_FOUND"`
+- `.error_message` (`str`): Error message of the response (an empty string if there is none)
+- `.body` (`dict | None`): Response message, or `None` if the status is not `OK`
+- `.details` (`list[dict]`): The [rich error details](grpc.md) attached to the response, each one with an `@type` key.
   Empty if there are none, or if they could not be decoded
 
 ```starlark
