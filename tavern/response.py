@@ -62,7 +62,8 @@ class BaseResponse(metaclass=abc.ABCMeta):
             logger.exception(msg, *args)
         else:
             logger.error(msg, *args)
-        self.errors += [(msg % args)]
+        # Like logging, leave a preformatted message alone in case it contains a '%'
+        self.errors += [(msg % args) if args else msg]
 
     @abc.abstractmethod
     def verify(self, response) -> Mapping:
