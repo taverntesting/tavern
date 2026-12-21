@@ -6,9 +6,9 @@ import tempfile
 from collections.abc import Mapping
 
 import box
-import pykwalify
 import yaml
 from pykwalify import core
+from pykwalify.errors import PyKwalifyException
 
 from tavern._core.exceptions import BadSchemaError
 from tavern._core.loader import load_single_document_yaml
@@ -111,7 +111,7 @@ def verify_pykwalify(to_verify, schema) -> None:
 
     try:
         verifier.validate()
-    except pykwalify.errors.PyKwalifyException as e:
+    except PyKwalifyException as e:
         logger.exception("Error validating %s", to_verify)
         raise BadSchemaError() from e
 

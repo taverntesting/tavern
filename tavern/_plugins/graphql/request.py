@@ -151,7 +151,7 @@ class GraphQLRequest(BaseRequest):
 
             if self.is_subscription_query:
                 self.session.start_subscription(url, query, variables, operation_name)
-                fake_resp = GraphQLResponseLike(result=None)
+                fake_resp = GraphQLResponseLike(result=None)  # ty: ignore[invalid-argument-type]
                 logger.debug(
                     "Subscription '%s' started, fake 101 response", operation_name
                 )

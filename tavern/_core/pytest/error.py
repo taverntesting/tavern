@@ -12,7 +12,7 @@ import yaml
 from _pytest._code.code import TerminalRepr
 
 try:
-    from _pytest._code.code import FormattedExcinfo
+    from _pytest._code.code import FormattedExcinfo  # ty: ignore[missing-module-member]
 except ImportError:
     from _pytest._code.code import ExceptionInfoFormatter as FormattedExcinfo
 from _pytest._io import TerminalWriter

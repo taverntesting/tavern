@@ -8,8 +8,7 @@ from tavern._core.pytest.config import TestConfig
 
 logger: logging.Logger = logging.getLogger(__name__)
 
-functions = simpleeval.DEFAULT_FUNCTIONS.copy()
-functions["len"] = len
+functions = {**simpleeval.DEFAULT_FUNCTIONS, "len": len}
 
 
 def eval_skip(content: str, test_block_config: TestConfig) -> bool:

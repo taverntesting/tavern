@@ -165,7 +165,7 @@ class GraphQLResponse(CommonResponse):
 
         async def get_subscription_results(
             expected_resp,
-        ) -> ResultOrErr | None:
+        ) -> dict[str, Any] | ResultOrErr | None:
             """Get subscription message result for an expected response.
 
             Waits for the next message on a subscription operation and returns
@@ -303,7 +303,7 @@ class GraphQLResponse(CommonResponse):
             return {}
 
         body = response.result.data
-        self._validate_block("data", body, read_from=expected_resp)  # type:ignore
+        self._validate_block("data", body, read_from=expected_resp)  # ty: ignore[invalid-argument-type]
 
         attach_yaml(
             {

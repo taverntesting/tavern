@@ -4,7 +4,6 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Optional, Union
 
 import grpc
-import proto.message
 from google.protobuf import json_format
 
 # Imported for the side effect of registering the standard google.rpc error details (BadRequest,
@@ -19,7 +18,7 @@ from tavern._core.loader import ANYTHING
 from tavern._core.pydantic_models import GRPCResponseSpec
 from tavern._core.pytest.config import TestConfig
 from tavern._core.schema.extensions import to_grpc_status
-from tavern._plugins.grpc.client import GRPCClient
+from tavern._plugins.grpc.client import GRPCCallFuture, GRPCClient
 from tavern.response import BaseResponse
 
 if TYPE_CHECKING:
@@ -33,7 +32,7 @@ GRPCCode = Union[str, int, list[str], list[int]]
 
 def _to_grpc_name(status: GRPCCode) -> Union[str, list[str]]:
     if isinstance(status, list):
-        return [_to_grpc_name(s) for s in status]  # type:ignore
+        return [_to_grpc_name(s) for s in status]  # ty: ignore[invalid-explicit-return]
 
     if status_name := to_grpc_status(status):
         return status_name.upper()
@@ -90,7 +89,7 @@ class GRPCResponse(BaseResponse):
         block_strictness = test_strictness.option_for(blockname)
         self.recurse_check_key_match(expected_block, block, blockname, block_strictness)
 
-    def _verify_error_message(self, grpc_response: grpc.Call | grpc.Future) -> None:
+    def _verify_error_message(self, grpc_response: GRPCCallFuture) -> None:
         """Check the expected error message against the 'details' string of the response
 
         This is the string passed to set_details/abort on the server - not to be confused with
@@ -102,7 +101,7 @@ class GRPCResponse(BaseResponse):
             "error_message",
         )
 
-    def _verify_details(self, grpc_response: grpc.Call | grpc.Future) -> None:
+    def _verify_details(self, grpc_response: GRPCCallFuture) -> None:
         """Check the expected error details against the ones attached to the response
 
         These are the messages (google.rpc.BadRequest, google.rpc.ErrorInfo, etc.) packed into
@@ -124,7 +123,7 @@ class GRPCResponse(BaseResponse):
             return
 
         try:
-            status = rpc_status.from_call(grpc_response)  # type:ignore[arg-type]
+            status = rpc_status.from_call(grpc_response)
         except ValueError as e:
             self._adderr(
                 "the google.rpc.Status in the 'grpc-status-details-bin' trailing metadata does not match the status of the response, so the error details cannot be trusted: %s",
@@ -181,7 +180,7 @@ class GRPCResponse(BaseResponse):
 
         verify_status = [grpc.StatusCode.OK.name]
         if status := self.expected.get("status", None):
-            verify_status = _to_grpc_name(status)  # type: ignore
+            verify_status = _to_grpc_name(status)
             if not isinstance(verify_status, list):
                 verify_status = [verify_status]
 
@@ -210,7 +209,7 @@ class GRPCResponse(BaseResponse):
 
     def _handle_grpc_response(
         self,
-        grpc_response: grpc.Call | grpc.Future,
+        grpc_response: GRPCCallFuture,
         response: "WrappedFuture",
         verify_status: list[str],
     ) -> Optional[dict[str, Any]]:
@@ -223,7 +222,7 @@ class GRPCResponse(BaseResponse):
         _, output_type = self._client.get_method_types(response.service_name)
 
         try:
-            result: proto.message.Message = grpc_response.result()
+            result = grpc_response.result()
         except grpc.RpcError:
             # A non-OK response has no message attached to it, so there is
             # nothing to check an expected body against

@@ -207,7 +207,7 @@ class MQTTClient:
 
             if user_specified_tls_version:
                 # User explicitly specified tls_version, use it
-                context = ssl.SSLContext(tls_version)
+                context = ssl.SSLContext(tls_version)  # ty: ignore[deprecated]
             else:
                 # Use create_default_context which handles protocol selection
                 context = ssl.create_default_context()
@@ -369,7 +369,7 @@ class MQTTClient:
 
         logger.debug("Publishing on '%s'", topic)
 
-        kwargs = {}
+        kwargs: dict[str, Any] = {}
         if qos is not None:
             kwargs["qos"] = qos
         if retain is not None:

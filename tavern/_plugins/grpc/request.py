@@ -3,14 +3,13 @@ import functools
 import json
 import logging
 
-import grpc
 from box import Box
 
 from tavern._core import exceptions
 from tavern._core.dict_util import format_keys
 from tavern._core.pydantic_models import GRPCRequestSpec
 from tavern._core.pytest.config import TestConfig
-from tavern._plugins.grpc.client import GRPCClient
+from tavern._plugins.grpc.client import GRPCCallFuture, GRPCClient
 from tavern.request import BaseRequest
 
 logger: logging.Logger = logging.getLogger(__name__)
@@ -36,7 +35,7 @@ def get_grpc_args(rspec: dict, test_block_config: TestConfig) -> dict:
 
 @dataclasses.dataclass
 class WrappedFuture:
-    response: grpc.Call | grpc.Future
+    response: GRPCCallFuture
     service_name: str
 
 

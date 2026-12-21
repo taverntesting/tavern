@@ -18,13 +18,13 @@ from tavern._core import exceptions
 
 from .util import add_ini_options, add_parser_options, get_option_generic
 
-if pytest.version_tuple >= (9, 0, 0):
+if pytest.version_tuple >= (9, 0, 0):  # ty: ignore[unsupported-operator]
 
-    def pytest_collect_file(parent, file_path: pathlib.Path) -> Optional["YamlFile"]:  # type:ignore
+    def pytest_collect_file(parent, file_path: pathlib.Path) -> Optional["YamlFile"]:
         return _pytest_collect_file(parent, file_path)
 else:
 
-    def pytest_collect_file(parent, path: os.PathLike) -> Optional["YamlFile"]:  # type:ignore
+    def pytest_collect_file(parent, path: os.PathLike) -> Optional["YamlFile"]:
         return _pytest_collect_file(parent, pathlib.Path(path))
 
 

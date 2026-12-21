@@ -109,16 +109,16 @@ class StarlarkPipelineRunner:
 
         # Evaluate the script
         try:
-            starlark.eval(module, ast, self.globals, starlark.FileLoader(load))  # type: ignore[arg-type]
+            starlark.eval(module, ast, self.globals, starlark.FileLoader(load))
         except starlark.StarlarkError as e:
             logger.error("Error evaluating starlark script: %s", e)
             python_error = self._python_error
             if python_error is not None:
                 exc = exceptions.StarlarkError("Error evaluating starlark script")
-                exc.stage = python_error.stage  # type:ignore
+                exc.stage = python_error.stage  # ty: ignore[missing-attribute]
                 raise python_error from exc
             else:
-                exc = exceptions.StarlarkError("Error evaluating starlark script")  # type:ignore
+                exc = exceptions.StarlarkError("Error evaluating starlark script")
                 raise exc from e
 
         return None
@@ -271,7 +271,7 @@ class StarlarkPipelineRunner:
             except Exception as e:
                 logger.exception("Failed to convert stage response to struct")
                 self._python_error = e
-                self._python_error.stage_ = stage_  # type:ignore
+                self._python_error.stage = stage_  # ty: ignore[missing-attribute]
                 raise exceptions.StarlarkError(
                     "Failed to convert stage response to struct"
                 ) from e

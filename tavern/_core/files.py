@@ -200,7 +200,7 @@ def guess_filespec(
             # encoding is suitable for use as a Content-Encoding header.
             file_spec.append({"Content-Encoding": encoding})
 
-    return FileSendSpec(*file_spec), parsed.form_field_name, resolved_file_path  # type: ignore
+    return FileSendSpec(*file_spec), parsed.form_field_name, resolved_file_path  # ty: ignore[invalid-argument-type]
 
 
 def _parse_file_mapping(file_args, stack, test_block_config) -> dict[str, FileSendSpec]:

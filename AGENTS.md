@@ -33,7 +33,7 @@ uv run pytest tests/unit/test_core.py::TestFoo::test_bar
 uv run tox -c tox.ini -e py3                        # as CI runs it
 ```
 
-Lint/format/typecheck all go through pre-commit hooks (ruff, mypy, prettier, actionlint, zizmor,
+Lint/format/typecheck all go through pre-commit hooks (ruff, ty, prettier, actionlint, zizmor,
 uv-lock, starlark-docstring-markdown).
 Use `prek` rather than `pre-commit` when it is installed — `scripts/smoke.bash` picks it automatically:
 
@@ -145,5 +145,5 @@ merged in (`_core/schema/files.py`). `tests.schema.yaml` is the older pykwalify 
   live server gets an integration test — add a flask endpoint in `tests/integration/server.py` and a
   `test_*.tavern.yaml` beside it.
 - Generated protobuf files (`*_pb2.py`, `*_pb2.pyi`, `*_pb2_grpc.py`) are checked in and excluded from
-  ruff/mypy; regenerate with `example/grpc/regenerate.sh` rather than editing them.
+  ruff/ty; regenerate with `example/grpc/regenerate.sh` rather than editing them.
 - New config belongs in `pyproject.toml` or the existing file for that tool, not in new dotfiles.

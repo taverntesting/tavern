@@ -21,7 +21,7 @@ def to_starlark(obj: Any) -> Any:
     if isinstance(obj, starlark.OpaquePythonObject):
         return obj  # already wrapped
     if dataclasses.is_dataclass(obj):
-        return to_starlark(dataclasses.asdict(obj))  # type:ignore
+        return to_starlark(dataclasses.asdict(obj))
     if isinstance(obj, dict):
         return {k: to_starlark(v) for k, v in obj.items()}
     if isinstance(obj, list | tuple):

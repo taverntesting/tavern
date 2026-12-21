@@ -1,4 +1,3 @@
-from collections.abc import Iterable
 from os.path import abspath, dirname, join
 from typing import Optional, Union
 
@@ -18,7 +17,7 @@ request_block_name = "mqtt_publish"
 
 
 def get_expected_from_request(
-    response_block: Union[dict, Iterable[dict]],
+    response_block: Union[dict, list[dict]],
     test_block_config: TestConfig,
     session: MQTTClient,
 ) -> Optional[dict]:

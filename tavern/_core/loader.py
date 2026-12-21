@@ -18,8 +18,8 @@ try:
     from pytest import Approx as ApproxBase
 except ImportError:
     # pytest < 9.2
-    from _pytest.python_api import ApproxBase
-from yaml.composer import Composer
+    from _pytest.python_api import ApproxBase  # ty: ignore[import-not-found]
+from yaml.composer import Composer, ComposerError
 from yaml.constructor import SafeConstructor
 from yaml.nodes import Node, ScalarNode
 from yaml.parser import Parser
@@ -45,13 +45,13 @@ class RememberComposer(Composer):
 
     def compose_document(self) -> Node | None:
         # Drop the DOCUMENT-START event.
-        self.get_event()  # type:ignore
+        self.get_event()
 
         # Compose the root node.
-        node = self.compose_node(None, None)  # type:ignore
+        node = self.compose_node(None, None)  # ty: ignore[invalid-argument-type]
 
         # Drop the DOCUMENT-END event.
-        self.get_event()  # type:ignore
+        self.get_event()
 
         # If we don't drop the anchors here, then we can keep anchors across
         # documents.
@@ -90,11 +90,11 @@ class SourceMappingConstructor(SafeConstructor):
         return list_node(obj, node.start_mark, node.end_mark)
 
 
-SourceMappingConstructor.add_constructor(  # type: ignore
+SourceMappingConstructor.add_constructor(
     "tag:yaml.org,2002:map", SourceMappingConstructor.construct_yaml_map
 )
 
-SourceMappingConstructor.add_constructor(  # type: ignore
+SourceMappingConstructor.add_constructor(
     "tag:yaml.org,2002:seq", SourceMappingConstructor.construct_yaml_seq
 )
 
@@ -132,7 +132,7 @@ class IncludeLoader(
     env_var_name = "TAVERN_INCLUDE"
 
 
-def get_include_dirs(loader_list: list[os.PathLike]) -> Iterable[str]:
+def get_include_dirs(loader_list: list[str]) -> Iterable[str]:
     """Get the list of directories to search for include files.
 
     Initializes and retrieves the combined list of include directories from both
@@ -243,7 +243,7 @@ class TypeSentinel(yaml.YAMLObject):
 class NumberSentinel(TypeSentinel):
     yaml_tag = "!anynumber"
     # Tuple of allowed types - this needs special handling wherever it's used
-    allowed_types = (int, float)  # type:ignore
+    allowed_types = (int, float)
 
 
 class IntSentinel(TypeSentinel):
@@ -290,7 +290,7 @@ class RegexSentinel(TypeSentinel):
         return f"<Tavern Regex sentinel for {self.compiled.pattern}>"
 
     @property
-    def yaml_tag(self):
+    def yaml_tag(self):  # ty: ignore[incompatible-property-override]
         raise NotImplementedError
 
     @abstractmethod
@@ -403,7 +403,7 @@ class FloatToken(TypeConvertToken):
 class StrToBoolConstructor:
     """Using `bool` as a constructor directly will evaluate all strings to `True`."""
 
-    def __new__(cls, s: str) -> bool:  # type:ignore
+    def __new__(cls, s: str) -> bool:
         return strtobool(s)
 
 
@@ -415,7 +415,7 @@ class BoolToken(TypeConvertToken):
 class StrToRawConstructor:
     """Used when we want to ignore brace formatting syntax"""
 
-    def __new__(cls, s) -> str:  # type:ignore
+    def __new__(cls, s) -> str:
         return str(s.replace("{", "{{").replace("}", "}}"))
 
 
@@ -492,8 +492,8 @@ def load_single_document_yaml(filename: str | os.PathLike) -> dict:
 
     with open(filename, encoding="utf-8") as fileobj:
         try:
-            contents = yaml.load(fileobj, Loader=IncludeLoader)  # type:ignore # noqa
-        except yaml.composer.ComposerError as e:
+            contents = yaml.load(fileobj, Loader=IncludeLoader)  # noqa  # ty: ignore[invalid-argument-type]
+        except ComposerError as e:
             msg = "Expected only one document in this file but found multiple"
             raise exceptions.UnexpectedDocumentsError(msg) from e
 

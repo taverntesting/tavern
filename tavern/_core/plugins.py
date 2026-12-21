@@ -207,7 +207,7 @@ class _PluginCache:
                     f"Multiple plugins enabled for '{plugin}' backend: {enabled}"
                 )
 
-        return plugins
+        return plugins  # ty: ignore[invalid-explicit-return]
 
 
 load_plugins = _PluginCache()
