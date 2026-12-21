@@ -21,20 +21,21 @@ def run_stage(name, *, continue_on_fail=False, extra_vars=None):
         A struct with properties:
             - failed (bool): True if stage failed
             - success (bool): True if stage succeeded
-            - request_vars: Variables captured during request execution
-            - stage_name: Name of the executed stage
+            - request_vars (dict): Variables captured during request execution
+            - stage_name (str): Name of the executed stage
 
         For HTTP responses, also includes:
-            - body: Response body (parsed JSON if Content-Type is application/json)
-            - status_code: HTTP status code
-            - headers: Response headers
-            - cookies: Response cookies
+            - body (any JSON type, usually dict or list): Parsed JSON body if Content-Type is
+              application/json, otherwise the raw bytes as an opaque object
+            - status_code (int): HTTP status code
+            - headers (opaque object): Response headers
+            - cookies (opaque object): Response cookies
 
         For gRPC responses, also includes:
-            - status: Name of the status code, such as "OK" or "NOT_FOUND"
-            - error_message: Error message of the response
-            - body: Response message as a dict, or None if the status is not OK
-            - details: List of the rich error details attached to the response
+            - status (str): Name of the status code, such as "OK" or "NOT_FOUND"
+            - error_message (str): Error message of the response
+            - body (dict | None): Response message, or None if the status is not OK
+            - details (list[dict]): The rich error details attached to the response
 
     Example:
         # Run a stage by ID. If the stage fails, the test fails here
