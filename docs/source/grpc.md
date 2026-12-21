@@ -186,7 +186,34 @@ Use `error_message` instead.
 ### Scripting
 
 The status, error message, body and details of a response can also be read from a Starlark script, or from
-the `retry_until` and `fail_if` keys of a stage. See [scripting](scripting.md).
+the `retry_until` and `fail_if` keys of a stage. They have the same names as in the `grpc_response` block:
+
+```yaml
+stages:
+  - id: say_hello
+    name: Say hello
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: "John"
+    grpc_response:
+      status: "OK"
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  # The stage fails if the status is not OK. Carry on, to see what the status was
+  resp = run_stage("say_hello", continue_on_fail=True)
+
+  if resp.status == "UNAVAILABLE":
+      fail("the server is not running")
+  elif resp.failed:
+      fail("request failed: " + resp.error_message)
+
+  log(resp.body["message"])
+```
+
+See [scripting](scripting.md) for how to turn this on, and for the type of each value.
 
 ## Loading protobuf definitions
 

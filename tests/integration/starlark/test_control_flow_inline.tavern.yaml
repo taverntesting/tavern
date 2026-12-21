@@ -88,6 +88,65 @@ control_flow: |
       fail("unexpected cookies: " + str(resp.cookies))
 
 ---
+test_name: Test control_flow can read the response of a stage which failed
+
+stages:
+  - name: Echo a value which does not match
+    id: echo_mismatch
+    request: &echo_request
+      url: "{global_host}/echo"
+      method: POST
+      json:
+        value: "actual"
+    response:
+      status_code: 200
+      json:
+        value: "expected"
+
+  - name: Echo a value which does not match, with retries
+    id: echo_mismatch_retries
+    request: *echo_request
+    response:
+      status_code: 200
+      json:
+        value: "expected"
+    max_retries: 1
+    retry_until: response.body["value"] == "expected"
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  for stage_id in ["echo_mismatch", "echo_mismatch_retries"]:
+      resp = run_stage(stage_id, continue_on_fail=True)
+
+      if not resp.failed:
+          fail("expected the stage to fail: " + stage_id)
+      if resp.status_code != 200 or resp.body["value"] != "actual":
+          fail("unexpected response from " + stage_id + ": " + str(resp.body))
+
+---
+test_name: Test control_flow has no response fields if the server did not respond
+
+stages:
+  - name: Request to a port nothing is listening on
+    id: no_server
+    request:
+      url: "http://localhost:1/"
+      method: GET
+    response:
+      status_code: 200
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  resp = run_stage("no_server", continue_on_fail=True)
+
+  if not resp.failed:
+      fail("expected the stage to fail")
+  if hasattr(resp, "status_code"):
+      fail("expected no response, got " + str(resp.status_code))
+
+---
 test_name: Test control_flow with inline Starlark - included stages
 
 includes:

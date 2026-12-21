@@ -58,6 +58,8 @@ For gRPC responses, also includes:
     - body: Response message as a dict, or None if the status is not OK
     - details: List of the rich error details attached to the response
 
+A failed stage includes these too, unless there was no response from the server\.
+
 **Examples:**
 
 ```python

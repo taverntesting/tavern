@@ -36,6 +36,8 @@ def run_stage(name, *, continue_on_fail=False, extra_vars=None):
             - body: Response message as a dict, or None if the status is not OK
             - details: List of the rich error details attached to the response
 
+        A failed stage includes these too, unless there was no response from the server.
+
     Example:
         # Run a stage by ID. If the stage fails, the test fails here
         resp = run_stage("get_cookie")

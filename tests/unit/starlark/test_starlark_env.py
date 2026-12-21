@@ -226,6 +226,43 @@ class TestCreateResponseStruct:
         with pytest.raises(NotImplementedError, match="MQTT, GraphQL"):
             basic_runner._create_response_struct(stage_response)
 
+    def test_create_response_struct_unsupported_type_failed(self, basic_runner):
+        """A failed stage from an unsupported backend has no response fields, but does not raise"""
+        stage_response = StageResponse(
+            success=False,
+            response={"type": "mqtt"},  # ty: ignore[invalid-argument-type]
+            request_vars={},
+            stage_name="mqtt_stage",
+        )
+
+        result = basic_runner._create_response_struct(stage_response)
+
+        assert result == {
+            "failed": True,
+            "success": False,
+            "request_vars": {},
+            "stage_name": "mqtt_stage",
+        }
+
+    def test_create_response_struct_invalid_json(self, basic_runner):
+        """A body which claims to be JSON, but is not, is passed through as it is"""
+        response = requests.Response()
+        response.status_code = 500
+        response.headers["Content-Type"] = "application/json"
+        response._content = b"Internal server error"
+
+        stage_response = StageResponse(
+            success=False,
+            response=response,
+            request_vars={},
+            stage_name="broken_stage",
+        )
+
+        result = basic_runner._create_response_struct(stage_response)
+
+        assert result["status_code"] == 500
+        assert result["body"] == b"Internal server error"
+
 
 class TestStarlarkExecution:
     """Tests that execute actual Starlark scripts."""
