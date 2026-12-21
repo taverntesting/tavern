@@ -104,6 +104,47 @@ class TestResponse:
         assert len(verifier.received_messages) == 1
         assert verifier.received_messages[0].topic == fake_message.topic
 
+    def test_warnings_from_every_topic_reported(self, includes):
+        """Each topic's warnings are in the error once, even with a '%' in the payload"""
+
+        expected = [
+            {"topic": "/a/b/c", "payload": "hello"},
+            {"topic": "/d/e/f", "payload": "hello"},
+        ]
+        fake_messages = [
+            FakeMessage({"topic": "/a/b/c", "payload": "50% done"}),
+            FakeMessage({"topic": "/d/e/f", "payload": "goodbye"}),
+        ]
+
+        verifier = self._get_fake_verifier(expected, fake_messages, includes)
+
+        with pytest.raises(exceptions.TestFailError) as exc_info:
+            verifier.verify(expected)
+
+        message = str(exc_info.value)
+        assert (
+            message.count("Got unexpected payload on topic '/a/b/c': '50% done'") == 1
+        )
+        assert message.count("Got unexpected payload on topic '/d/e/f': 'goodbye'") == 1
+
+    def test_multiple_json_on_same_topic(self, includes):
+        """A message is checked against every json block for its topic"""
+
+        expected = [
+            {"topic": "/a/b/c", "json": {"id": 1}},
+            {"topic": "/a/b/c", "json": {"id": 2}},
+        ]
+        fake_messages = [
+            FakeMessage({"topic": "/a/b/c", "payload": '{"id": 2}'}),
+            FakeMessage({"topic": "/a/b/c", "payload": '{"id": 1}'}),
+        ]
+
+        verifier = self._get_fake_verifier(expected, fake_messages, includes)
+
+        verifier.verify(expected)
+
+        assert len(verifier.received_messages) == 2
+
     def test_correct_message(self, includes):
         """Both correct matches"""
 

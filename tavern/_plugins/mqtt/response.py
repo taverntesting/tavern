@@ -1,6 +1,7 @@
 import concurrent
 import concurrent.futures
 import contextlib
+import copy
 import json
 import logging
 import time
@@ -102,13 +103,13 @@ class MQTTResponse(BaseResponse):
             for future in concurrent.futures.as_completed(futures):
                 # for future in futures:
                 try:
-                    messages, warnings = future.result()
+                    messages, topic_warnings = future.result()
                 except Exception as e:
                     raise exceptions.ConcurrentError(
                         "unexpected error getting result from future"
                     ) from e
                 else:
-                    warnings.extend(warnings)
+                    warnings.extend(topic_warnings)
                     correct_messages.extend(messages)
 
         if self.errors:
@@ -207,8 +208,10 @@ class MQTTResponse(BaseResponse):
 
             found: list[int] = []
             for i, v in enumerate(verifiers):
-                if v.is_valid(msg):
-                    correct_messages.append(_ReturnedMessage(v.expected, msg))
+                # is_valid decodes json payloads in place, so give each verifier a copy
+                candidate = copy.copy(msg)
+                if v.is_valid(candidate):
+                    correct_messages.append(_ReturnedMessage(v.expected, candidate))
                     if found:
                         logger.warning(
                             "Message was matched by multiple mqtt_response blocks"
