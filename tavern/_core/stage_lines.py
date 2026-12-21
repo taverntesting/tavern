@@ -58,13 +58,13 @@ def get_stage_filename(yaml_block: PyYamlDict) -> str | None:
 
 def start_mark(yaml_block: PyYamlDict) -> Union[type[YamlMark], YamlMark]:
     try:
-        return yaml_block.start_mark  # type:ignore
+        return yaml_block.start_mark  # ty: ignore[missing-union-attribute]
     except AttributeError:
         return YamlMark()
 
 
 def end_mark(yaml_block: PyYamlDict) -> Union[type[YamlMark], YamlMark]:
     try:
-        return yaml_block.end_mark  # type:ignore
+        return yaml_block.end_mark  # ty: ignore[missing-union-attribute]
     except AttributeError:
         return YamlMark()

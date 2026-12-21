@@ -15,7 +15,7 @@ logger: logging.Logger = logging.getLogger(__name__)
 
 
 class RestResponse(CommonResponse):
-    response: requests.Response
+    response: requests.Response  # ty: ignore[incompatible-mutable-override]
 
     def _get_redirect_query_params(self, response: requests.Response) -> dict[str, str]:
         """If there was a redirect header, get any query parameters from it"""
@@ -84,7 +84,7 @@ class RestResponse(CommonResponse):
             response=response,
         )
 
-        self._verbose_log_response(response)  # type:ignore[arg-type]
+        self._verbose_log_response(response)  # ty: ignore[invalid-argument-type]
 
         try:
             body = response.json()
@@ -96,7 +96,7 @@ class RestResponse(CommonResponse):
         # Run validation on response
         self._check_status_code(response.status_code, body)
 
-        self._validate_block("json", body)  # type:ignore[arg-type]
+        self._validate_block("json", body)  # ty: ignore[invalid-argument-type]
         self._validate_block("headers", response.headers)
 
         self._validate_block("redirect_query_params", redirect_query_params)
@@ -116,7 +116,7 @@ class RestResponse(CommonResponse):
         self._maybe_run_validate_functions(response)
 
         # Get any keys to save
-        saved = self._common_verify_save(body, response)  # type:ignore[arg-type]
+        saved = self._common_verify_save(body, response)  # ty: ignore[invalid-argument-type]
         saved.update(
             self.maybe_get_save_values_from_save_block("headers", response.headers)
         )

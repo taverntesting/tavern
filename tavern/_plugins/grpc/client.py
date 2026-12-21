@@ -5,8 +5,6 @@ from collections.abc import Mapping
 from typing import Any
 
 import grpc
-import grpc_reflection
-import proto.message
 from google.protobuf import (
     descriptor_pb2,
     descriptor_pool,
@@ -15,6 +13,7 @@ from google.protobuf import (
 )
 from google.protobuf.descriptor_pool import DescriptorPool
 from google.protobuf.json_format import ParseError
+from google.protobuf.message import Message
 from grpc_reflection.v1alpha import reflection_pb2, reflection_pb2_grpc
 from grpc_status import rpc_status
 
@@ -32,7 +31,11 @@ with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     warnings.warn("deprecated", DeprecationWarning)  # noqa: B028
 
-_ProtoMessageType = type[proto.message.Message]
+_ProtoMessageType = type[Message]
+
+
+class GRPCCallFuture(grpc.Call, grpc.Future):
+    """Type of the object returned from UnaryUnaryMultiCallable.future(), which is both of these"""
 
 
 @dataclasses.dataclass
@@ -96,7 +99,7 @@ class GRPCClient:
 
     def _register_file_descriptor(
         self,
-        service_proto: grpc_reflection.v1alpha.reflection_pb2.FileDescriptorResponse,
+        service_proto: reflection_pb2.FileDescriptorResponse,
     ) -> None:
         for file_descriptor_proto in service_proto.file_descriptor_proto:
             descriptor = descriptor_pb2.FileDescriptorProto()
@@ -211,8 +214,8 @@ class GRPCClient:
         except grpc.RpcError as rpc_error:
             code = details = None
             try:
-                code = rpc_error.code()
-                details = rpc_error.details()
+                code = rpc_error.code()  # ty: ignore[missing-attribute]
+                details = rpc_error.details()  # ty: ignore[missing-attribute]
             except AttributeError:
                 status = rpc_status.from_call(rpc_error)
                 if status is None:
@@ -244,7 +247,7 @@ class GRPCClient:
         host: str | None = None,
         body: Mapping | None = None,
         timeout: int | None = None,
-    ) -> grpc.Future:
+    ) -> GRPCCallFuture:
         """Makes the request and returns a future with the response."""
         if host is None:
             if getattr(self, "default_host", None) is None:

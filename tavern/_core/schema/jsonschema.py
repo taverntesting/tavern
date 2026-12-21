@@ -1,6 +1,7 @@
 import logging
 import re
 from collections.abc import Mapping
+from typing import Any
 
 import jsonschema
 from jsonschema import Draft7Validator, ValidationError
@@ -137,28 +138,28 @@ def verify_jsonschema(to_verify: Mapping, schema: Mapping) -> None:
 
         # ignore these strings because they're red herrings
         for c in e.context:
-            description = c.schema.get("description", "<no description>")
+            description = c.schema.get("description", "<no description>")  # ty: ignore[missing-union-attribute]
             if description == "Reference to another stage from an included config file":
                 continue
 
-            instance = c.instance
+            instance: Any = c.instance
             filename = get_stage_filename(instance)
             if filename is None:
                 # Depending on what block raised the error, it mightbe difficult to tell what it was, so check the parent too
                 instance = e.instance
-                filename = get_stage_filename(instance)
+                filename = get_stage_filename(instance)  # ty: ignore[invalid-argument-type]
 
             if filename:
                 with open(filename, encoding="utf-8") as infile:
                     n_lines = len(infile.readlines())
 
-                first_line, last_line, _ = get_stage_lines(instance)
+                first_line, last_line, _ = get_stage_lines(instance)  # ty: ignore[invalid-argument-type]
                 first_line = max(first_line - 2, 0)
                 last_line = min(last_line + 2, n_lines)
 
                 reg = re.compile(r"^\s*$")
 
-                lines = read_relevant_lines(instance, first_line, last_line)
+                lines = read_relevant_lines(instance, first_line, last_line)  # ty: ignore[invalid-argument-type]
                 lines = [line for line in lines if not reg.match(line.strip())]
                 content = "\n".join(list(lines))
                 real_context.append(

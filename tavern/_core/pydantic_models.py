@@ -77,7 +77,7 @@ class _BaseKeyValidator(BaseModel):
     @classmethod
     def _accept_conversion_tokens(cls, value, handler, info: ValidationInfo):
         target = _TOKEN_TARGETS.get(type(value))
-        annotation = cls.model_fields[info.field_name].annotation  # type:ignore[index]
+        annotation = cls.model_fields[info.field_name].annotation  # ty: ignore[invalid-argument-type]
         if target is not None and (
             annotation is target or target in get_args(annotation)
         ):
@@ -129,7 +129,7 @@ class RestRequestSpec(_BaseKeyValidator):
     data: Optional[Union[dict, list, str, bytes, int, float]] = None
     params: Optional[dict] = None  # dict for pre-resolution $ext
     auth: Optional[Union[list, str, dict]] = None  # dict for pre-resolution $ext
-    json: Optional[JSONType] = None
+    json: Optional[JSONType] = None  # ty: ignore[incompatible-attribute-override]
     verify: Optional[Union[bool, str]] = None
     files: Optional[Union[dict, list]] = None  # dict for pre-resolution $ext
     file_body: Optional[str] = None
@@ -144,7 +144,7 @@ class RestRequestSpec(_BaseKeyValidator):
 class MQTTRequestSpec(_BaseKeyValidator):
     topic: Optional[str] = None
     payload: Optional[Union[str, bytes, int, float]] = None
-    json: Optional[JSONType] = None
+    json: Optional[JSONType] = None  # ty: ignore[incompatible-attribute-override]
     qos: Optional[int] = None
     retain: Optional[bool] = None
 
@@ -154,7 +154,7 @@ class MQTTResponseItemSpec(_BaseKeyValidator):
     topic: str  # required
     unexpected: Optional[bool] = None
     payload: Optional[Union[str, int, float, bool, TypeSentinel]] = None
-    json: Optional[JSONType] = None
+    json: Optional[JSONType] = None  # ty: ignore[incompatible-attribute-override]
     timeout: Optional[Union[int, float]] = None
     qos: Optional[int] = None
     verify_response_with: Optional[Union[dict, list]] = None

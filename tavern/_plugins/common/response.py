@@ -3,7 +3,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any, Optional, Protocol
 
-from requests.status_codes import _codes  # type:ignore
+from requests.status_codes import _codes  # ty: ignore[missing-module-member]
 
 from tavern._core import exceptions
 from tavern._core.dict_util import deep_dict_merge

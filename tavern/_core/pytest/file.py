@@ -1,11 +1,9 @@
 import ast
 import copy
-import functools
 import itertools
 import logging
 import re
-import typing
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from typing import Any, Union
 
 import pytest
@@ -24,11 +22,9 @@ from .util import load_global_cfg
 
 logger: logging.Logger = logging.getLogger(__name__)
 
-T = typing.TypeVar("T")
 
-_format_without_inner: Callable[[T, Mapping], T] = functools.partial(  # type:ignore
-    format_keys, no_double_format=False
-)
+def _format_without_inner[T: (str, dict, list, tuple)](val: T, variables: Mapping) -> T:
+    return format_keys(val, variables, no_double_format=False)
 
 
 def _ast_node_to_literal(node: ast.AST) -> Any:
@@ -444,7 +440,7 @@ class YamlFile(pytest.File):
             all_tests: Iterable[dict] = list(
                 yaml.load_all(
                     self.path.open(encoding="utf-8"),
-                    Loader=IncludeLoader,  # type:ignore
+                    Loader=IncludeLoader,  # ty: ignore[invalid-argument-type]
                 )
             )
         except yaml.parser.ParserError as e:

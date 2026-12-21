@@ -497,3 +497,31 @@ resp = run_stage("get_cookie")
             # Should raise StarlarkError (wrapping TavernException)
             with pytest.raises((exceptions.StarlarkError, exceptions.TavernException)):
                 runner.load_and_run(script)
+
+    def test_response_conversion_failure_keeps_stage(
+        self,
+        fix_test_config,
+        sample_stages,
+    ):
+        """The original error is raised, with the stage, if the response can't be converted"""
+        runner = StarlarkPipelineRunner(
+            test_path="/test/path.tavern.star",
+            test_spec={},
+            stages=sample_stages,
+            test_config=fix_test_config,
+            sessions={},
+        )
+
+        script = """
+load("@tavern_helpers.star", "run_stage")
+resp = run_stage("get_cookie")
+"""
+
+        with patch(
+            "tavern._core.starlark.starlark_env._TestRunner",
+            return_value=Mock(run_stage=Mock(return_value={"type": "grpc"})),
+        ):
+            with pytest.raises(NotImplementedError) as exc_info:
+                runner.load_and_run(script)
+
+        assert exc_info.value.stage == sample_stages[0]

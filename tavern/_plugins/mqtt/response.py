@@ -29,7 +29,7 @@ _default_timeout = 1
 
 
 class MQTTResponse(BaseResponse):
-    response: MQTTMessage
+    response: MQTTMessage  # ty: ignore[incompatible-mutable-override]
 
     def __init__(
         self,
@@ -128,14 +128,14 @@ class MQTTResponse(BaseResponse):
             saved.update(
                 self.maybe_get_save_values_from_save_block(
                     "payload",
-                    msg.msg.payload,
+                    msg.msg.payload,  # ty: ignore[invalid-argument-type]
                     outer_save_block=msg.expected,
                 )
             )
             saved.update(
                 self.maybe_get_save_values_from_save_block(
                     "json",
-                    msg.msg.payload,
+                    msg.msg.payload,  # ty: ignore[invalid-argument-type]
                     outer_save_block=msg.expected,
                 )
             )
@@ -195,7 +195,7 @@ class MQTTResponse(BaseResponse):
             self.received_messages.append(msg)
 
             with contextlib.suppress(AttributeError):
-                msg.payload = msg.payload.decode("utf8")
+                msg.payload = msg.payload.decode("utf8")  # ty: ignore[invalid-assignment]
 
             attach_yaml(
                 {

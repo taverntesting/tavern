@@ -8,7 +8,7 @@ from collections.abc import Collection, Iterator, Mapping, Sequence
 from typing import Any, Union
 
 import box
-import jmespath
+import jmespath.exceptions
 from box.box import Box
 
 from tavern._core import exceptions
@@ -175,11 +175,11 @@ def format_keys[T: (str, dict, list, tuple)](
         box_vars = variables
 
     if isinstance(val, dict):
-        return {key: format_keys_(val[key], box_vars) for key in val}
+        return {key: format_keys_(val[key], box_vars) for key in val}  # ty: ignore[invalid-explicit-return]
     elif isinstance(val, tuple):
-        return tuple(format_keys_(item, box_vars) for item in val)
+        return tuple(format_keys_(item, box_vars) for item in val)  # ty: ignore[invalid-explicit-return]
     elif isinstance(val, list):
-        return [format_keys_(item, box_vars) for item in val]
+        return [format_keys_(item, box_vars) for item in val]  # ty: ignore[invalid-explicit-return]
     elif isinstance(val, FormattedString):
         logger.debug("Already formatted %s, not double-formatting", val)
     elif isinstance(val, str):
@@ -191,9 +191,9 @@ def format_keys[T: (str, dict, list, tuple)](
                 raise
 
         if no_double_format:
-            formatted = FormattedString(formatted)  # type: ignore
+            formatted = FormattedString(formatted)
 
-        return formatted
+        return formatted  # ty: ignore[invalid-explicit-return]
     elif isinstance(val, TypeConvertToken):
         logger.debug("Got type convert token '%s'", val)
         if isinstance(val, ForceIncludeToken):
@@ -433,7 +433,7 @@ def check_keys_match_recursive[Checked: (dict, Collection, str)](
 
         if isinstance(expected_val, dict):
             ekeys = set(expected_val.keys())
-            akeys = set(actual_val.keys())  # type:ignore
+            akeys = set(actual_val.keys())
 
             if akeys != ekeys:
                 extra_actual_keys = akeys - ekeys
@@ -467,7 +467,7 @@ def check_keys_match_recursive[Checked: (dict, Collection, str)](
                 try:
                     check_keys_match_recursive(
                         expected_val[key],
-                        actual_val[key],  # type:ignore
+                        actual_val[key],  # ty: ignore[not-subscriptable]
                         keys + [key],
                         strict,
                     )

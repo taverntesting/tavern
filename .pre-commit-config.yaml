@@ -20,17 +20,12 @@ repos:
       - id: prettier
         types_or: [yaml]
         exclude: (example/)
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1
+  - repo: https://github.com/astral-sh/ty-pre-commit
+    rev: v1.5.0
     hooks:
-      - id: mypy
-        additional_dependencies:
-          - types-requests
-          # Keep in sync with the protobuf/types-protobuf pins in pyproject.toml
-          - "types-protobuf>=7.35.1.20261122,<8"
-          - types-PyYAML
-          - mypy-extensions
-        exclude: (tests|example/)
+      - id: ty
+        # Without --isolated this syncs .venv, which removes the example packages from it
+        args: [--isolated, --all-extras]
   - repo: https://github.com/astral-sh/uv-pre-commit
     # uv version.
     rev: 0.13.14

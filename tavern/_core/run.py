@@ -183,7 +183,7 @@ def _get_included_stages(
                         )
                     )
 
-        included_stages = []  # type: ignore
+        included_stages = []
 
         for included in test_spec["includes"]:
             if "variables" in included:

@@ -136,17 +136,8 @@ grpc = "tavern._plugins.grpc.tavernhook"
 [project.entry-points.tavern_graphql]
 gql = "tavern._plugins.graphql.tavernhook"
 
-[tool.mypy]
-python_version = "3.12"
-
-# See https://mypy.readthedocs.io/en/stable/running_mypy.html#mapping-file-paths-to-modules
-explicit_package_bases = true
-
-exclude = [
-    '_pb2.pyi?$', # generated proto files
-    'bazel-*',
-    'venv/',
-]
+[tool.ty.src]
+include = ["tavern", "scripts"]
 
 [tool.coverage.run]
 branch = false

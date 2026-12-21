@@ -72,7 +72,7 @@ class GraphQLResponseLike(ResponseLike):
     """A response-like object implementing the ResponseLike protocol for GraphQL responses"""
 
     result: ResultOrErr
-    headers: dict[str, str] = field(default_factory=dict)
+    headers: dict[str, str] = field(default_factory=dict)  # ty: ignore[incompatible-mutable-override]
 
     @property
     def text(self) -> str:
@@ -213,7 +213,7 @@ class GraphQLClient:
         return GraphQLResponseLike(result=result)
 
     def start_subscription(
-        self, url: str, query: str, variables: dict, operation_name: str
+        self, url: str, query: str, variables: dict, operation_name: str | None
     ) -> None:
         """Start a GraphQL subscription over WS using gql WebSockets transport.
 
@@ -284,7 +284,7 @@ class GraphQLClient:
 
     async def get_next_message(
         self, op_name: str, timeout: float = 5.0
-    ) -> Optional[_SubResponse]:
+    ) -> dict[str, Any] | ExecutionResult | None:
         """Get next message from subscription generator.
 
         Args:

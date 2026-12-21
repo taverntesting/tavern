@@ -240,7 +240,7 @@ def _load_global_backends(pytest_config: pytest.Config) -> dict[str, Any]:
 
     extra_backends: list[str] = get_option_generic(
         pytest_config, "tavern-extra-backends", []
-    )
+    )  # ty: ignore[invalid-assignment]
     for backend in extra_backends:
         split = backend.split("=")
         if len(split) == 1:
@@ -287,8 +287,8 @@ def get_option_generic[T: Optional[Union[str, list, list[Path], list[str], bool]
     if ini := pytest_config.getini(ini_flag):
         if isinstance(default, list):
             if isinstance(ini, list):
-                use = default[:]  # type:ignore
-                use.extend(ini)  # type:ignore
+                use = default[:]
+                use.extend(ini)
             else:
                 raise ValueError(
                     f"Expected list for {ini_flag} option, got {ini} of type {type(ini)}"
@@ -303,9 +303,9 @@ def get_option_generic[T: Optional[Union[str, list, list[Path], list[str], bool]
                 cli_list = cli
             else:
                 cli_list = cli.split(",")
-            use = list(use)  # type:ignore
-            use.extend(cli_list)  # type:ignore
+            use = list(use)  # ty: ignore[invalid-argument-type]
+            use.extend(cli_list)
         else:
             use = cli
 
-    return use
+    return use  # ty: ignore[invalid-explicit-return]

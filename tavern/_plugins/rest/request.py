@@ -5,7 +5,7 @@ import warnings
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from itertools import filterfalse, tee
-from typing import ClassVar, Optional, Union
+from typing import Any, ClassVar, Optional, Union
 from urllib.parse import quote_plus
 
 import requests
@@ -188,7 +188,7 @@ def get_request_args(rspec: dict, test_block_config: TestConfig) -> dict:
 
     #########################################
 
-    request_args = {}
+    request_args: dict[str, Any] = {}
 
     def add_request_args(keys, optional):
         for key in keys:

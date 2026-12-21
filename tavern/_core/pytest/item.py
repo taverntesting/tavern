@@ -5,12 +5,12 @@ from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from typing import Any
 
 import pytest
-import yaml
+import yaml.parser
 from _pytest._code.code import ExceptionInfo, TerminalRepr
 from _pytest.fixtures import FixtureDef
 
 try:
-    from _pytest.fixtures import PseudoFixtureDef
+    from _pytest.fixtures import PseudoFixtureDef  # ty: ignore[missing-module-member]
 except ImportError:
     PseudoFixtureDef = FixtureDef
 
@@ -38,7 +38,7 @@ class _TavernFixtureRequest(pytest.FixtureRequest):
     def __init__(self, pyfuncitem: "YamlItem", *, _ispytest: bool = False) -> None:
         super().__init__(
             fixturename=None,
-            pyfuncitem=pyfuncitem,
+            pyfuncitem=pyfuncitem,  # ty: ignore[invalid-argument-type]
             arg2fixturedefs=pyfuncitem._fixtureinfo.name2fixturedefs.copy(),
             fixture_defs={},
             _ispytest=_ispytest,
@@ -100,27 +100,25 @@ class YamlItem(pytest.Item):
         self.spec = spec
 
         if not YamlItem._patched_yaml:
-            yaml.parser.Parser.process_empty_scalar = (  # type:ignore
-                error_on_empty_scalar
-            )
+            yaml.parser.Parser.process_empty_scalar = error_on_empty_scalar
 
             YamlItem._patched_yaml = True
 
     @classmethod
     def yamlitem_from_parent(cls, name, parent: Node, spec, path: pathlib.Path):
-        return cls.from_parent(parent, name=name, spec=spec, path=path)
+        return cls.from_parent(parent, name=name, spec=spec, path=path)  # ty: ignore[invalid-argument-type]
 
     def initialise_fixture_attrs(self) -> None:
         """Initialise fixture attributes for this item."""
         # Prevent pytest from inspecting this item to try and find arguments,
         # which doesn't work because this isn't a Python function
-        self.funcargs = {}  # type: ignore
+        self.funcargs = {}
 
         # _get_direct_parametrize_args checks parametrize arguments in Python
         # functions, but we don't care about that in Tavern.
-        self.session._fixturemanager._get_direct_parametrize_args = (  # type: ignore
-            lambda _: []  # type: ignore
-        )  # type: ignore
+        self.session._fixturemanager._get_direct_parametrize_args = (  # ty: ignore[missing-attribute]
+            lambda _: []
+        )
 
         fixtureinfo = self.session._fixturemanager.getfixtureinfo(
             self,
@@ -132,7 +130,7 @@ class YamlItem(pytest.Item):
         self._request = _TavernFixtureRequest(self, _ispytest=True)
 
     @property
-    def location(self):
+    def location(self):  # ty: ignore[incompatible-property-override]
         """get location in file"""
         location = super().location
         location = (location[0], start_mark(self.spec).line, location[2])
@@ -189,7 +187,7 @@ class YamlItem(pytest.Item):
                         _ispytest=True,
                     )
 
-                    pm = dataclasses.replace(pm, mark=new_mark, _ispytest=True)  # type:ignore
+                    pm = dataclasses.replace(pm, mark=new_mark, _ispytest=True)
                 elif isinstance(pm.mark.args[0], dict):
                     # We could raise a TypeError here instead, but then it's a
                     # failure at collection time (which is a bit annoying to

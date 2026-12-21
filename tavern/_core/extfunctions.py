@@ -105,7 +105,7 @@ def get_wrapped_response_function(ext: Mapping) -> Callable:
         _getlogger().debug("Result of calling '%s': '%s'", func, result)
         return result
 
-    inner.func = func  # type: ignore
+    inner.func = func  # ty: ignore[missing-attribute]
 
     return inner
 
@@ -121,7 +121,7 @@ def get_wrapped_create_function(ext: Mapping) -> Callable:
         _getlogger().debug("Result of calling '%s': '%s'", func, result)
         return result
 
-    inner.func = func  # type: ignore
+    inner.func = func  # ty: ignore[missing-attribute]
 
     return inner
 

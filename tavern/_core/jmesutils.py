@@ -13,13 +13,7 @@ def test_type(val, mytype) -> bool:
         raise TypeError(
             f"Type {str(mytype).lower()} is not a valid type to test against!"
         )
-    try:
-        for testtype in typelist:
-            if isinstance(val, testtype):  # type: ignore
-                return True
-        return False
-    except TypeError:
-        return isinstance(val, typelist)  # type: ignore
+    return isinstance(val, tuple(typelist))
 
 
 COMPARATORS = {
