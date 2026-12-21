@@ -173,6 +173,7 @@ tavern = [
 
 [tool.pytest.ini_options]
 testpaths = ["tavern", "tests/unit", "tests/integration"]
+asyncio_default_fixture_loop_scope = "function"
 addopts = [
     "--doctest-modules",
     # Stop --doctest-modules importing every conftest.py as a module: with
