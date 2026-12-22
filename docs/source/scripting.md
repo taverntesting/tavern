@@ -271,7 +271,8 @@ Note that:
   evaluate the expression against, so the stage is just retried.
 - Values in the `save` block of an attempt which failed verification are **not** saved, so if a stage finishes because
   `retry_until` was `True` rather than because it passed, later stages will not see them.
-- `retry_until` also applies to a stage run with `run_stage()` in a `control_flow` script.
+- `retry_until` also applies to a stage run with `run_stage()` in a `control_flow` script. If it accepts a response which
+  did not match the response block, `.success` is `True`, so check the response itself if the script needs to know.
 
 ### Failing fast with `fail_if`
 
@@ -452,8 +453,9 @@ For gRPC responses, with the same names as the keys in the `grpc_response` block
 
 - `.status` (`str`): Name of the status code, such as `"OK"` or `"NOT_FOUND"`
 - `.error_message` (`str`): Error message of the response (an empty string if there is none)
-- `.body` (`dict | None`): Response message, or `None` if the status is not `OK`. 64-bit integer fields are strings, so
-  convert them before comparing them with a number, for example `int(resp.body["count"]) > 5`
+- `.body` (any JSON type, usually `dict`): Response message, or `None` if the status is not `OK`. Some of the standard
+  protobuf messages are not a `dict`, for example a `google.protobuf.Timestamp` is a string. 64-bit integer fields are
+  strings, so convert them before comparing them with a number, for example `int(resp.body["count"]) > 5`
 - `.details` (`list[dict]`): The [rich error details](grpc.md) attached to the response, each one with an `@type` key.
   Empty if there are none, or if they could not be decoded
 

@@ -35,8 +35,8 @@ def run_stage(name, *, continue_on_fail=False, extra_vars=None):
         For gRPC responses, also includes:
             - status (str): Name of the status code, such as "OK" or "NOT_FOUND"
             - error_message (str): Error message of the response
-            - body (dict | None): Response message, or None if the status is not OK. 64-bit
-              integer fields are strings
+            - body (any JSON type, usually dict): Response message, or None if the status is
+              not OK. 64-bit integer fields are strings
             - details (list[dict]): The rich error details attached to the response
 
         A failed stage includes these too, unless there was no response from the server.

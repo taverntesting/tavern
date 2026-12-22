@@ -33,7 +33,7 @@ class StageResponse:
     """Response from running a stage.
 
     Attributes:
-        success: True if all verifications passed
+        success: True if all verifications passed, or if 'retry_until' accepted the response
         response: The response from the plugin that ran the stage, if any
         request_vars: Any variables captured during the request
         stage_name: Name of the stage that was run
