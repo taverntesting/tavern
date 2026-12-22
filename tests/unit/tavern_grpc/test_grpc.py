@@ -64,6 +64,22 @@ class ServiceImpl(test_services_pb2_grpc.DummyServiceServicer):
                 ]
             )
             context.abort(grpc.StatusCode.INTERNAL, "call message")
+        if request.request_id == 997:
+            # A detail of a known type, but the message packed into it is not valid protobuf
+            context.abort_with_status(
+                rpc_status.to_status(
+                    status_pb2.Status(
+                        code=code_pb2.INTERNAL,
+                        message="corrupt detail",
+                        details=[
+                            any_pb2.Any(
+                                type_url="type.googleapis.com/google.rpc.BadRequest",
+                                value=b"\xff",
+                            )
+                        ],
+                    )
+                )
+            )
         if request.request_id > 1000:
             # Aborting with a google.rpc.Status attaches 'rich' error details to the response as
             # well as the plain details string
@@ -298,6 +314,7 @@ def test_starlark_response_struct_ok(grpc_client: GRPCClient, includes: TestConf
         # Details which cannot be decoded, or which do not match the response, are left out
         (999, "INTERNAL", "unknown detail", []),
         (998, "INTERNAL", "call message", []),
+        (997, "INTERNAL", "corrupt detail", []),
     ),
 )
 def test_starlark_response_struct_error(
@@ -460,6 +477,14 @@ def pytest_generate_tests(metafunc: MarkGenerator):
                 test_name="Simple service with details which cannot be decoded",
                 method="SimpleTest",
                 req=test_services_pb2.DummyRequest(request_id=999),
+                code="INTERNAL",
+                details=[],
+                expected_exception_message="unable to parse rich error details from response",
+            ),
+            GRPCFailureSpec(
+                test_name="Simple service with corrupt details",
+                method="SimpleTest",
+                req=test_services_pb2.DummyRequest(request_id=997),
                 code="INTERNAL",
                 details=[],
                 expected_exception_message="unable to parse rich error details from response",

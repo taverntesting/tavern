@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Optional, Union
 
 import grpc
 from google.protobuf import json_format
+from google.protobuf.message import DecodeError, Message
 
 # Imported for the side effect of registering the standard google.rpc error details (BadRequest,
 # ErrorInfo, etc.) in the descriptor pool, so they can be unpacked from a response
@@ -41,6 +42,15 @@ def _to_grpc_name(status: GRPCCode) -> Union[str, list[str]]:
     raise exceptions.GRPCServiceException(f"unknown status code '{status}'")
 
 
+def message_to_dict(message: Message) -> dict[str, Any]:
+    """Convert a response message to the dict used for its 'body'"""
+    return json_format.MessageToDict(
+        message,
+        always_print_fields_with_no_presence=True,
+        preserving_proto_field_name=True,
+    )
+
+
 def get_error_details(grpc_response: GRPCCallFuture) -> list[dict] | None:
     """Get the 'rich' error details attached to a response
 
@@ -57,6 +67,7 @@ def get_error_details(grpc_response: GRPCCallFuture) -> list[dict] | None:
         json_format.Error: if one of the packed messages is not in the descriptor pool, ie the
             proto defining it was never loaded
         TypeError: as json_format.Error
+        DecodeError: if the google.rpc.Status or one of the packed messages is corrupt
     """
     status = rpc_status.from_call(grpc_response)
 
@@ -161,7 +172,7 @@ class GRPCResponse(BaseResponse):
                 e=e,
             )
             return
-        except (json_format.Error, TypeError) as e:
+        except (json_format.Error, TypeError, DecodeError) as e:
             self._adderr("unable to parse rich error details from response: %s", e, e=e)
             return
 
@@ -264,11 +275,7 @@ class GRPCResponse(BaseResponse):
             )
             return None
 
-        json_result = json_format.MessageToDict(
-            result,
-            always_print_fields_with_no_presence=True,
-            preserving_proto_field_name=True,
-        )
+        json_result = message_to_dict(result)
 
         if "body" in self.expected:
             expected_parsed = output_type()

@@ -97,9 +97,10 @@ def _grpc_response_values(response: "StarlarkResponse") -> dict[str, Any] | None
     try:
         import grpc
         from google.protobuf import json_format
+        from google.protobuf.message import DecodeError
 
         from tavern._plugins.grpc.request import WrappedFuture
-        from tavern._plugins.grpc.response import get_error_details
+        from tavern._plugins.grpc.response import get_error_details, message_to_dict
     except ImportError:
         # The 'grpc' extra is not installed, so this cannot be a gRPC response
         return None
@@ -110,19 +111,22 @@ def _grpc_response_values(response: "StarlarkResponse") -> dict[str, Any] | None
     call = response.response
 
     try:
-        body = json_format.MessageToDict(
-            call.result(),
-            always_print_fields_with_no_presence=True,
-            preserving_proto_field_name=True,
-        )
+        body = message_to_dict(call.result())
     except grpc.RpcError:
         # A non-OK response has no message attached to it
+        # TODO: 'retry_until: response.body["key"] == ...' is an EvalError when this is None, which
+        #  stops the retries, eg if the server is still starting. HTTP connection errors are retried
         body = None
 
     try:
         details = get_error_details(call) or []
-    except (ValueError, json_format.Error, TypeError):
-        # The details do not match the status, or are of a type which was never loaded
+    except (ValueError, json_format.Error, TypeError, DecodeError) as e:
+        # The details do not match the status, are of a type which was never loaded, or are corrupt
+        logger.warning(
+            "Could not decode the error details of the response from '%s': %s",
+            response.service_name,
+            e,
+        )
         details = []
 
     return {
