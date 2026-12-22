@@ -261,6 +261,15 @@ def run_test(
 
     logger.info("Running test : %s", test_block_name)
 
+    # Before opening any sessions, because that can compile and import protobuf modules
+    if (
+        "control_flow" in test_spec
+        and not test_block_config.experimental_starlark_pipeline
+    ):
+        raise exceptions.UnexpectedKeysError(
+            "control_flow requires --tavern-experimental-starlark-pipeline flag to be enabled"
+        )
+
     with ExitStack() as stack:
         backends = test_block_config.tavern_internal.backends
         sessions = get_extra_sessions(
@@ -277,12 +286,6 @@ def run_test(
             stack.enter_context(session)
 
         if "control_flow" in test_spec:
-            if not test_block_config.experimental_starlark_pipeline:
-                # If not enabled, raise an error
-                raise exceptions.UnexpectedKeysError(
-                    "control_flow requires --tavern-experimental-starlark-pipeline flag to be enabled"
-                )
-
             _run_with_starlark_control_flow(
                 in_file,
                 test_spec,

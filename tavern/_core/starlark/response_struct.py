@@ -59,7 +59,8 @@ def create_response_struct(
         if "application/json" in content_type:
             try:
                 body = response.json()
-            except requests.exceptions.JSONDecodeError:
+            except ValueError:
+                # requests.exceptions.JSONDecodeError does not exist before requests 2.27
                 logger.warning(
                     "Body of the response from stage '%s' was not valid JSON",
                     stage_name,
