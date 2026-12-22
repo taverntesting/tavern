@@ -57,7 +57,8 @@ For HTTP responses, also includes:
 For gRPC responses, also includes:
     - status \(str\): Name of the status code, such as "OK" or "NOT\_FOUND"
     - error\_message \(str\): Error message of the response
-    - body \(dict \| None\): Response message, or None if the status is not OK
+    - body \(dict \| None\): Response message, or None if the status is not OK\. 64-bit
+      integer fields are strings
     - details \(list\[dict\]\): The rich error details attached to the response
 
 A failed stage includes these too, unless there was no response from the server\.

@@ -452,7 +452,8 @@ For gRPC responses, with the same names as the keys in the `grpc_response` block
 
 - `.status` (`str`): Name of the status code, such as `"OK"` or `"NOT_FOUND"`
 - `.error_message` (`str`): Error message of the response (an empty string if there is none)
-- `.body` (`dict | None`): Response message, or `None` if the status is not `OK`
+- `.body` (`dict | None`): Response message, or `None` if the status is not `OK`. 64-bit integer fields are strings, so
+  convert them before comparing them with a number, for example `int(resp.body["count"]) > 5`
 - `.details` (`list[dict]`): The [rich error details](grpc.md) attached to the response, each one with an `@type` key.
   Empty if there are none, or if they could not be decoded
 
