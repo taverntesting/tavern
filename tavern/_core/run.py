@@ -262,11 +262,14 @@ def run_test(
     logger.info("Running test : %s", test_block_name)
 
     with ExitStack() as stack:
-        http_plugin = test_block_config.tavern_internal.backends.get("http", "requests")
+        backends = test_block_config.tavern_internal.backends
         sessions = get_extra_sessions(
             test_spec,
             test_block_config,
-            [http_plugin] if "control_flow" in test_spec else None,
+            # A script can run included stages, which are not in the test spec
+            [backends.get("http", "requests"), backends.get("grpc", "grpc")]
+            if "control_flow" in test_spec
+            else None,
         )
 
         for name, session in sessions.items():

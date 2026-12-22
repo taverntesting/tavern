@@ -44,6 +44,33 @@ control_flow: |
       fail("unexpected body: " + str(resp.body))
 
 ---
+test_name: Test control_flow can run a grpc stage which is only defined in an include
+
+includes:
+  - !include common.yaml
+  - name: included grpc stages
+    description: a grpc stage which is not in the 'stages' of the test
+    stages:
+      - id: say_hello_included
+        name: Say hello
+        grpc_request:
+          service: helloworld.v1.Greeter/SayHello
+          body:
+            name: "John"
+        grpc_response:
+          status: "OK"
+
+grpc: *grpc_spec
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  resp = run_stage("say_hello_included")
+
+  if resp.body["message"] != "Hello, John!":
+      fail("unexpected body: " + str(resp.body))
+
+---
 test_name: Test control_flow can read the status and details of a grpc error response
 
 includes:
