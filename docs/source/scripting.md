@@ -441,13 +441,12 @@ resp = run_stage("verify_data", extra_vars={
 
 The struct also has properties specific to the response type. For HTTP responses:
 
-- `.body` (any JSON type, usually `dict` or `list`): Parsed JSON body if `Content-Type` is `application/json`, otherwise
-  the raw bytes as an opaque object
+- `.body` (any JSON type, usually `dict` or `list`): Parsed body if `Content-Type` is `application/json` and it is valid
+  JSON, otherwise the raw bytes as an [opaque object](#type-restrictions), which can only be passed to the [`re` functions](#regex-functions)
 - `.status_code` (`int`): HTTP status code
-- `.headers` (opaque object): Response headers
-- `.cookies` (opaque object): Response cookies
-
-A script cannot read the contents of an opaque object, see [type restrictions](#type-restrictions).
+- `.headers` (`dict[str, str]`): Response headers. The names are always lowercase, for example
+  `resp.headers["content-type"]`
+- `.cookies` (`dict[str, str]`): Values of the cookies set by the response, by name
 
 For gRPC responses, with the same names as the keys in the `grpc_response` block:
 
@@ -457,10 +456,21 @@ For gRPC responses, with the same names as the keys in the `grpc_response` block
 - `.details` (`list[dict]`): The [rich error details](grpc.md) attached to the response, each one with an `@type` key.
   Empty if there are none, or if they could not be decoded
 
+A stage that fails with `continue_on_fail=True` has these properties too, so a script can look at the response to decide
+what to do next. They are missing if there is no response to read, for example because Tavern could not connect to an HTTP
+server. Use `hasattr(resp, "status_code")` to check for this, or `hasattr(resp, "status")` for gRPC.
+
+A gRPC server that cannot be reached gives the status `"UNAVAILABLE"`, unless Tavern has to use
+[server reflection](grpc.md#server-reflection) to find the service. The stage then fails before it sends the request, so
+there is no response.
+
 ```starlark
-resp = run_stage("say_hello")
-if resp.status != "OK" or resp.body["message"] != "Hello, John!":
-    fail("unexpected response: " + resp.status)
+resp = run_stage("get_user", continue_on_fail=True)
+if resp.failed:
+    if hasattr(resp, "status_code") and resp.status_code == 404:
+        run_stage("create_user")
+    else:
+        fail("could not get the user")
 ```
 
 ### Regex Functions
@@ -663,7 +673,8 @@ control_flow: |
 GraphQL) are not yet supported.
 
 Attempting to use `run_stage()` - or `retry_until`/`fail_if` - with MQTT or GraphQL stages will raise a
-`NotImplementedError`.
+`NotImplementedError`. The exception is a stage that fails with `continue_on_fail=True`, which returns a response struct
+without the properties specific to the response type.
 The `if` key works with any backend, as it only sees test variables.
 
 ### Error Messages

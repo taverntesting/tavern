@@ -47,17 +47,20 @@ an exception\. Default: False
     - stage\_name \(str\): Name of the executed stage
 
 For HTTP responses, also includes:
-    - body \(any JSON type, usually dict or list\): Parsed JSON body if Content-Type is
-      application/json, otherwise the raw bytes as an opaque object
+    - body \(any JSON type, usually dict or list\): Parsed body if Content-Type is
+      application/json and it is valid JSON, otherwise the raw bytes as an opaque
+      object, which can only be passed to the 're' functions
     - status\_code \(int\): HTTP status code
-    - headers \(opaque object\): Response headers
-    - cookies \(opaque object\): Response cookies
+    - headers \(dict\[str, str\]\): Response headers, with lowercase names
+    - cookies \(dict\[str, str\]\): Values of the cookies set by the response, by name
 
 For gRPC responses, also includes:
     - status \(str\): Name of the status code, such as "OK" or "NOT\_FOUND"
     - error\_message \(str\): Error message of the response
     - body \(dict \| None\): Response message, or None if the status is not OK
     - details \(list\[dict\]\): The rich error details attached to the response
+
+A failed stage includes these too, unless there was no response from the server\.
 
 **Examples:**
 

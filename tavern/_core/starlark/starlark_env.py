@@ -2,6 +2,7 @@
 
 import copy
 import dataclasses
+import functools
 import logging
 from collections.abc import Mapping
 from typing import Any
@@ -170,7 +171,7 @@ class StarlarkPipelineRunner:
             logger.info("Stage '%s' failed, continuing: %s", stage_name, e)
             return StageResponse(
                 success=False,
-                response=None,
+                response=e.response,
                 request_vars=test_config.variables,
                 stage_name=stage_name,
             )
@@ -190,12 +191,20 @@ class StarlarkPipelineRunner:
 
     def _create_response_struct(self, stage_response: StageResponse) -> dict[str, Any]:
         """Convert StageResponse to dict that starlark converts to struct."""
-        return create_response_struct(
-            stage_response.response,
+        to_struct = functools.partial(
+            create_response_struct,
             success=stage_response.success,
             request_vars=stage_response.request_vars,
             stage_name=stage_response.stage_name,
         )
+
+        try:
+            return to_struct(stage_response.response)
+        except NotImplementedError:
+            if stage_response.success:
+                raise
+            # 'continue_on_fail' works for every backend, just without the response
+            return to_struct(None)
 
     def _setup_builtins(self, module: "starlark.Module") -> None:
         """Set up built-in functions available in starlark scripts.

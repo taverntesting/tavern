@@ -1,11 +1,14 @@
 """Conversion of a plugin response object into a dict for use in Starlark."""
 
+import logging
 from typing import TYPE_CHECKING, Any
 
 import requests
 
 if TYPE_CHECKING:
     from tavern._plugins.grpc.request import WrappedFuture
+
+logger: logging.Logger = logging.getLogger(__name__)
 
 # The plugin responses which can be used from Starlark. WrappedFuture is only imported for
 # type checking because the 'grpc' extra is optional - a 'type' alias is not evaluated at runtime
@@ -52,17 +55,24 @@ def create_response_struct(
         content_type = response.headers.get("Content-Type", "")
 
         # Try to parse JSON body, fall back to raw content
+        body = response.content
         if "application/json" in content_type:
-            body = response.json()
-        else:
-            body = response.content
+            try:
+                body = response.json()
+            except requests.exceptions.JSONDecodeError:
+                logger.warning(
+                    "Body of the response from stage '%s' was not valid JSON",
+                    stage_name,
+                )
 
         base_dict.update(
             {
                 "status_code": response.status_code,
                 "body": body,
-                "headers": response.headers,
-                "cookies": response.cookies,
+                # Plain dicts, because Starlark cannot read the requests types. A dict is not
+                # case insensitive, so make the header names predictable
+                "headers": {k.lower(): v for k, v in response.headers.items()},
+                "cookies": requests.utils.dict_from_cookiejar(response.cookies),
             }
         )
         return base_dict
