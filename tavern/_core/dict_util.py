@@ -120,7 +120,7 @@ def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
             f"Invalid string used for {yaml_tag}"
         )
 
-    pattern = r"{" + field_name + r".*}"
+    pattern = r"{" + re.escape(field_name) + r".*}"
 
     if not re.match(pattern, to_format):
         raise exceptions.InvalidFormattedJsonError(
