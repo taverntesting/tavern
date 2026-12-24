@@ -2931,7 +2931,7 @@ wheels = [
 
 [[package]]
 name = "tavern"
-version = "4.0.2"
+version = "4.0.3"
 source = { editable = "." }
 dependencies = [
     { name = "jmespath" },

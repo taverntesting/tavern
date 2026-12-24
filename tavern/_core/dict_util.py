@@ -1,7 +1,6 @@
 import functools
 import logging
 import os
-import re
 import string
 import typing
 from collections.abc import Collection, Iterator, Mapping, Sequence
@@ -113,16 +112,14 @@ def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
             f"When using {yaml_tag}, there can only be one exactly format value, but got {len(would_format)}"
         )
 
-    (_, field_name, format_spec, conversion) = would_format[0]
+    (literal_text, field_name, format_spec, conversion) = would_format[0]
 
     if field_name is None:
         raise exceptions.InvalidFormattedJsonError(
             f"Invalid string used for {yaml_tag}"
         )
 
-    pattern = r"{" + field_name + r".*}"
-
-    if not re.match(pattern, to_format):
+    if literal_text:
         raise exceptions.InvalidFormattedJsonError(
             f"Invalid format specifier '{to_format}' for {yaml_tag}"
         )

@@ -1,5 +1,7 @@
 # Changelog
 
+## 4.0.3           Add starlark check command (2026-12-24)
+
 ## 4.0.2           fix docs (2026-12-20)
 
 ## 4.0.1           fix docs (2026-12-20)
