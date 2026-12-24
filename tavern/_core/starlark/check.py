@@ -22,12 +22,18 @@ _NAMES_IN_SCOPE: dict[str, set[str]] = {
 }
 
 # Not string.Formatter, which does not give the position of a variable. A format spec can contain another
-# variable, as in '{x:{width}}'.
-_FORMAT_SYNTAX = re.compile(r"\{\{|\}\}|\{(?:[^{}\n]|\{[^{}\n]*\})+\}")
+# variable, as in '{x:{width}}'. A brace which matches on its own is unmatched.
+_FORMAT_SYNTAX = re.compile(r"\{\{|\}\}|\{[^{}:]*(?::(?:[^{}]|\{[^{}]*\})*)?\}|[{}]")
 
-# The shortest format variable is '{x}', so its placeholder has at least three underscores. Text next to
-# a variable, as in '{prefix}_id', becomes part of the same name.
-_PLACEHOLDER_NAME = re.compile(r"\w*___\w*")
+# Tavern only formats with named variables, so '{}', '{0}' and '{:>5}' always fail
+_UNNAMED_VARIABLE = re.compile(r"\{\d*[}:!.\[]")
+
+# Stands for each character of a format variable until the text around it is known
+_HIDDEN = "\0"
+
+# A name or number with any format variables that are part of it, as in '{prefix}_id' or '1e-{digits}'
+_WORD = re.compile(rf"(?:[\w.{_HIDDEN}]|(?<=\d[eE])[+-])+")
+_NUMBER = re.compile(rf"\.?\d|{_HIDDEN}+\d*\.\d")
 
 _FILENAME = "script"
 
@@ -65,8 +71,10 @@ def check_script(key: str, script: str) -> list[ScriptProblem]:
 
     # Everything except 'control_flow' has format variables filled in before it is parsed
     if key != "control_flow":
-        script = _FORMAT_SYNTAX.sub(_hide_format_syntax, script)
-        names |= {n for n in _PLACEHOLDER_NAME.findall(script) if n.isidentifier()}
+        if format_problem := _find_format_problem(script):
+            return [format_problem]
+        script, placeholders = _hide_format_syntax(script)
+        names |= placeholders
 
     try:
         starlark.parse(_FILENAME, script, dialect=get_dialect())
@@ -76,19 +84,23 @@ def check_script(key: str, script: str) -> list[ScriptProblem]:
     lines = script.split("\n")
     undefined = []
     problems = _typecheck(script, names)
-    # Starlark stops at the first undefined name in an assignment, so define it and try again
+    # Starlark stops at the first undefined name in an assignment, so hide that use of it and try again
     while unresolved := [p for p in problems if "unresolved ident" in p.message]:
         problem = unresolved[0]
-        name = lines[problem.line - 1][problem.column - 1 : problem.end_column - 1]
+        line = lines[problem.line - 1]
+        start, end = problem.column - 1, problem.end_column - 1
+        name = line[start:end]
         if name in names or not name.isidentifier():
             break
-        names.add(name)
+        placeholder = "_" * len(name)
+        names.add(placeholder)
+        lines[problem.line - 1] = line[:start] + placeholder + line[end:]
         undefined.append(
             dataclasses.replace(
                 problem, kind="undefined-name", message=f"Variable `{name}` not found"
             )
         )
-        problems = _typecheck(script, names)
+        problems = _typecheck("\n".join(lines), names)
 
     return sorted(undefined + problems, key=lambda p: (p.line, p.column))
 
@@ -108,7 +120,8 @@ def _typecheck(script: str, names: set[str]) -> list[ScriptProblem]:
 
 
 def _from_type_error(error: "starlark.Error") -> ScriptProblem:
-    message = _get_message(str(error))
+    # Do not suggest a placeholder, which is not in the original script
+    message = re.sub(r", did you mean `_+`\?", "", _get_message(str(error)))
     kind: ProblemKind = (
         "undefined-name" if message.startswith("Variable `") else "type-error"
     )
@@ -126,12 +139,63 @@ def _from_type_error(error: "starlark.Error") -> ScriptProblem:
     )
 
 
-def _hide_format_syntax(match: re.Match) -> str:
-    """Replace format syntax with valid Starlark of the same length, so that positions do not move"""
-    text = match.group()
-    if text in ("{{", "}}"):
-        return text[0] + " "
-    return "_" * len(text)
+def _find_format_problem(script: str) -> ScriptProblem | None:
+    """Find the first format syntax which fails whatever variables there are"""
+    for match in _FORMAT_SYNTAX.finditer(script):
+        text = match.group()
+        if text in ("{", "}"):
+            message = f"Unmatched `{text}`"
+        elif "\n" in text:
+            message = "Format variable is split across lines"
+        elif _UNNAMED_VARIABLE.search(text):
+            message = "Format variable has no name"
+        else:
+            continue
+
+        line, column = _get_position(script, match.start())
+        end_line, end_column = _get_position(script, match.end())
+        return ScriptProblem(
+            kind="syntax-error",
+            line=line,
+            column=column,
+            end_line=end_line,
+            end_column=end_column,
+            message=f"{message}, use `{{{{` and `}}}}` for literal braces",
+        )
+
+    return None
+
+
+def _get_position(script: str, offset: int) -> tuple[int, int]:
+    """Get the line and column of an offset into a script, both counted from 1"""
+    return script.count("\n", 0, offset) + 1, offset - script.rfind("\n", 0, offset)
+
+
+def _hide_format_syntax(script: str) -> tuple[str, set[str]]:
+    """Replace format syntax with valid Starlark of the same length, so that positions do not move
+
+    Returns:
+        the new script, and the names in it which contain a format variable
+    """
+    names: set[str] = set()
+
+    def hide(match: re.Match) -> str:
+        text = match.group()
+        if text in ("{{", "}}"):
+            return text[0] + " "
+        return _HIDDEN * len(text)
+
+    def fill(match: re.Match) -> str:
+        word = match.group()
+        if _NUMBER.match(word):
+            return word.replace(_HIDDEN, "1")
+        for part in re.split(r"[.+-]", word):
+            name = part.replace(_HIDDEN, "_")
+            if _HIDDEN in part and name.isidentifier():
+                names.add(name)
+        return word.replace(_HIDDEN, "_")
+
+    return _WORD.sub(fill, _FORMAT_SYNTAX.sub(hide, script)), names
 
 
 def _get_message(error: str) -> str:

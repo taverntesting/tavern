@@ -6,6 +6,8 @@ import sys
 import pytest
 import yaml
 
+from tavern._core import exceptions
+from tavern._core.dict_util import format_keys
 from tavern._core.loader import IncludeLoader
 from tavern._core.starlark.check import check_script
 
@@ -68,6 +70,19 @@ class TestCheckScript:
             for p in check_script("control_flow", script)
         )
 
+    def test_every_use_of_an_undefined_name(self):
+        script = "x = foo\ny = [foo, foo]\nfoo\ndef f(foo):\n    return foo"
+
+        assert _underlined("control_flow", script) == [("foo", "undefined-name")] * 4
+
+    def test_placeholders_are_not_suggested(self):
+        problems = check_script("control_flow", "a = x\ny")
+
+        assert [p.message for p in problems] == [
+            "Variable `x` not found",
+            "Variable `y` not found, did you mean `a`?",
+        ]
+
     def test_type_error_in_a_function(self):
         script = 'def f():\n    x = 1\n    return x + "a"'
 
@@ -107,6 +122,12 @@ class TestCheckScript:
             "{x:{width}} == 1",
             "{x:{fill}>{width}} == 1",
             "{{'a': {x}}} == {{'a': 1}}",
+            "0x{hex} == 255",
+            "1{x} == 1.{x}",
+            "{whole}.5 == {a}{b}.5",
+            "1e{x} > 1e-{digits}",
+            "a1e = 1\na1e-{x} == 0",
+            "response = {x}\nresponse.{attribute} == 1",
         ],
     )
     def test_format_variables(self, script):
@@ -116,6 +137,37 @@ class TestCheckScript:
     def test_format_variables_do_not_move_later_problems(self, variable):
         assert _underlined("if", f"{variable} > 2 and foo") == [
             ("foo", "undefined-name")
+        ]
+
+    @pytest.mark.parametrize(
+        ("script", "problem", "message"),
+        [
+            ("x = {}", "{}", "has no name"),
+            ("{var_x} == {0}", "{0}", "has no name"),
+            ("{:>5} == 1", "{:>5}", "has no name"),
+            ("{x:{}} == 1", "{x:{}}", "has no name"),
+            ("'{' == {x}", "{", "Unmatched `{`"),
+            ("'{' and {x} and '}'", "{", "Unmatched `{`"),
+            ("{x}} == 1", "}", "Unmatched `}`"),
+        ],
+    )
+    def test_format_syntax_which_always_fails(self, script, problem, message):
+        assert _underlined("if", script) == [(problem, "syntax-error")]
+        assert message in check_script("if", script)[0].message
+        with pytest.raises((exceptions.TavernException, ValueError)):
+            format_keys(script, {"x": 1, "var_x": 1})
+
+    def test_format_variable_split_across_lines(self):
+        (problem,) = check_script("if", "True\nx = {\n  'a': 1\n}")
+
+        assert problem.kind == "syntax-error"
+        assert "split across lines" in problem.message
+        assert (problem.line, problem.column) == (2, 5)
+        assert (problem.end_line, problem.end_column) == (4, 2)
+
+    def test_names_which_look_like_placeholders(self):
+        assert _underlined("if", "missing___name") == [
+            ("missing___name", "undefined-name")
         ]
 
     def test_control_flow_is_not_formatted(self):
