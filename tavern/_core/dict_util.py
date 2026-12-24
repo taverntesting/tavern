@@ -45,9 +45,8 @@ def _get_format_value(
     try:
         return formatter.get_field(field_name, [], box_vars)[0]
     except (KeyError, IndexError, AttributeError, TypeError) as e:
-        logger.error(
-            "Failed to resolve string '%s' with variables '%s'", to_format, box_vars
-        )
+        logger.error("Failed to resolve string '%s'", to_format)
+        logger.debug("Variables: %s", box_vars)
         logger.error("Key(s) not found in format: %s", field_name)
         raise exceptions.MissingFormatError(field_name) from e
 
