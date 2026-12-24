@@ -156,9 +156,10 @@ class TestCommand:
             [{"key": "if", "script": "True"}],
             "-c",
             "import sys; sys.modules['starlark'] = None; "
-            "from tavern.check_starlark import main; sys.exit(main())",
+            "from tavern.check_starlark import main; main()",
         )
 
         assert result.returncode == 1
+        assert b"DependencyMissingError" in result.stderr
         assert b"pip install tavern[scriptable]" in result.stderr
         assert result.stdout == b""

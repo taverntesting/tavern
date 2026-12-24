@@ -690,7 +690,7 @@ echo '[{"key": "if", "script": "{var_x} > 2 and foo"}]' | python -m tavern.check
 
 - `kind` is `syntax-error`, `undefined-name` or `type-error`. A syntax error hides any other problems in that script.
 - Lines and columns count characters from 1, and the end column is exclusive.
-- If the `scriptable` extra is not installed, it writes a message to stderr and exits with 1.
+- If the `scriptable` extra is not installed, it raises `DependencyMissingError`: the traceback goes to stderr and the command exits with 1.
 - It does not check the arguments of helpers like `run_stage()`, or that a helper named in `load()` exists.
 
 ### Type Restrictions
