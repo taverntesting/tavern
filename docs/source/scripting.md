@@ -663,6 +663,36 @@ Starlark error messages can be unhelpful when debugging failures. Error context 
 3. Verify `control_flow` indentation (YAML multi-line strings)
 4. Test regex patterns separately before using in scripts
 
+### Checking scripts without running them
+
+`python -m tavern.check_starlark` finds syntax errors and undefined names in scripts, and type errors inside functions,
+without running them. It is meant for editor plugins. It reads a JSON list of scripts from stdin, each with the key it came from
+(`control_flow`, `if`, `retry_until` or `fail_if`), and writes a list of problems for each script to stdout:
+
+```bash
+echo '[{"key": "if", "script": "{var_x} > 2 and foo"}]' | python -m tavern.check_starlark
+```
+
+```json
+[
+  [
+    {
+      "kind": "undefined-name",
+      "line": 1,
+      "column": 17,
+      "end_line": 1,
+      "end_column": 20,
+      "message": "Variable `foo` not found, did you mean `bool`?"
+    }
+  ]
+]
+```
+
+- `kind` is `syntax-error`, `undefined-name` or `type-error`. A syntax error hides any other problems in that script.
+- Lines and columns count characters from 1, and the end column is exclusive.
+- If the `scriptable` extra is not installed, it raises `DependencyMissingError`: the traceback goes to stderr and the command exits with 1.
+- It does not check the arguments of helpers like `run_stage()`, or that a helper named in `load()` exists.
+
 ### Type Restrictions
 
 Starlark uses a JSON-serializable subset of Python types. Objects passed between Python and Starlark must be:

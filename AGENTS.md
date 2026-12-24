@@ -140,7 +140,8 @@ merged in (`_core/schema/files.py`). `tests.schema.yaml` is the older pykwalify 
 ## Conventions
 
 - Anything under `tavern/_core/` and `tavern/_plugins/` is private; the public API is `tavern/core.py`,
-  `tavern/helpers.py`, `tavern/request.py`, `tavern/response.py`, `tavern/entry.py` and the beta hooks.
+  `tavern/helpers.py`, `tavern/request.py`, `tavern/response.py`, `tavern/entry.py`,
+  `tavern/check_starlark.py` (including its JSON format) and the beta hooks.
 - Tests: unit tests in `tests/unit/` (pytest, Python). Anything that depends on the YAML format or needs a
   live server gets an integration test — add a flask endpoint in `tests/integration/server.py` and a
   `test_*.tavern.yaml` beside it.
