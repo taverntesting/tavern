@@ -21,9 +21,17 @@ _NAMES_IN_SCOPE: dict[str, set[str]] = {
     "fail_if": {"response"},
 }
 
-# Not string.Formatter, which does not give the position of a variable. A format spec can contain another
-# variable, as in '{x:{width}}'. A brace which matches on its own is unmatched.
-_FORMAT_SYNTAX = re.compile(r"\{\{|\}\}|\{[^{}:]*(?::(?:[^{}]|\{[^{}]*\})*)?\}|[{}]")
+# Not string.Formatter, which does not give the position of a variable
+_FORMAT_SYNTAX = re.compile(
+    r"""
+      \{\{ | \}\}                             # escaped brace
+    | \{ [^{}:]*                              # variable, up to any format spec
+         (?: : (?: [^{}] | \{[^{}]*\} )* )?   # format spec, which can contain variables
+      \}
+    | [{}]                                    # unmatched brace
+    """,
+    re.VERBOSE,
+)
 
 # Tavern only formats with named variables, so '{}', '{0}' and '{:>5}' always fail
 _UNNAMED_VARIABLE = re.compile(r"\{\d*[}:!.\[]")
@@ -32,8 +40,24 @@ _UNNAMED_VARIABLE = re.compile(r"\{\d*[}:!.\[]")
 _HIDDEN = "\0"
 
 # A name or number with any format variables that are part of it, as in '{prefix}_id' or '1e-{digits}'
-_WORD = re.compile(rf"(?:[\w.{_HIDDEN}]|(?<=\d[eE])[+-])+")
-_NUMBER = re.compile(rf"\.?\d|{_HIDDEN}+\d*\.\d")
+_WORD = re.compile(
+    rf"""
+    (?:
+        [\w.{_HIDDEN}]
+      | (?<=\d[eE]) [+-]   # sign of an exponent
+    )+
+    """,
+    re.VERBOSE,
+)
+
+# The start of a word which is a number
+_NUMBER = re.compile(
+    rf"""
+      \.? \d                 # '0x{{hex}}' or '1.{{x}}'
+    | {_HIDDEN}+ \d* \. \d   # '{{whole}}.5'
+    """,
+    re.VERBOSE,
+)
 
 _FILENAME = "script"
 
