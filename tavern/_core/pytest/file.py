@@ -192,7 +192,7 @@ def _maybe_load_ext(pair):
             return key, new_value
         elif isinstance(new_value, dict):
             # Merge with some existing data. At this point 'value' is known to be a dict.
-            return key, deep_dict_merge(value, f())
+            return key, deep_dict_merge(value, new_value)
         else:
             # For example, if it's defined like
             #
