@@ -104,13 +104,19 @@ class TestCheckScript:
             "{{'a': 1}}['a'] == {x}",
             "x = {prefix}_id + 1\nx == 2",
             "'{number}abc' == 'x'",
+            "{x:{width}} == 1",
+            "{x:{fill}>{width}} == 1",
+            "{{'a': {x}}} == {{'a': 1}}",
         ],
     )
     def test_format_variables(self, script):
         assert check_script("if", script) == []
 
-    def test_format_variables_do_not_move_later_problems(self):
-        assert _underlined("if", "{var_x} > 2 and foo") == [("foo", "undefined-name")]
+    @pytest.mark.parametrize("variable", ["{var_x}", "{var_x:}", "{var_x:{width}}"])
+    def test_format_variables_do_not_move_later_problems(self, variable):
+        assert _underlined("if", f"{variable} > 2 and foo") == [
+            ("foo", "undefined-name")
+        ]
 
     def test_control_flow_is_not_formatted(self):
         assert check_script("control_flow", 'x = {"a": {"b": 1}}') == []

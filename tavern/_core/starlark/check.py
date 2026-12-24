@@ -21,7 +21,9 @@ _NAMES_IN_SCOPE: dict[str, set[str]] = {
     "fail_if": {"response"},
 }
 
-_FORMAT_SYNTAX = re.compile(r"\{\{|\}\}|\{[^{}\n]+\}")
+# Not string.Formatter, which does not give the position of a variable. A format spec can contain another
+# variable, as in '{x:{width}}'.
+_FORMAT_SYNTAX = re.compile(r"\{\{|\}\}|\{(?:[^{}\n]|\{[^{}\n]*\})+\}")
 
 # The shortest format variable is '{x}', so its placeholder has at least three underscores. Text next to
 # a variable, as in '{prefix}_id', becomes part of the same name.
