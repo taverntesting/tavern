@@ -346,7 +346,7 @@ def _bools_match(expected_val: Any, actual_val: Any) -> bool:
     """
     if isinstance(expected_val, dict):
         return all(_bools_match(v, actual_val[k]) for k, v in expected_val.items())
-    if isinstance(expected_val, list):
+    if isinstance(expected_val, (list, tuple)):
         return all(map(_bools_match, expected_val, actual_val))
     return isinstance(expected_val, bool) == isinstance(actual_val, bool)
 

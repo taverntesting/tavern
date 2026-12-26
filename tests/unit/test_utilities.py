@@ -249,6 +249,8 @@ class TestMatchRecursive:
             (True, 1.0),
             ({"a": {"b": False}}, {"a": {"b": 0}}),
             ([1, True], [1, 1]),
+            ((True,), (1,)),
+            ({"a": (1, [False])}, {"a": (1, [0])}),
             ({"a": [{"b": 1}]}, {"a": [{"b": True}]}),
         ],
     )
