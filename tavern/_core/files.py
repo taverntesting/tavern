@@ -188,7 +188,8 @@ def guess_filespec(
 
     # If it doesn't have a mimetype, or can't guess it, don't
     # send the content type for the file
-    if content_type:
+    # A guessed encoding is only used along with a content type
+    if content_type or parsed.content_encoding:
         # a 3-tuple ('filename', fileobj, 'content_type')
         logger.debug("content_type for '%s' = '%s'", filename, content_type)
         file_spec.append(content_type)
