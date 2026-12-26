@@ -355,7 +355,7 @@ class _MessageVerifier:
             payload = expected["json"]
             json_payload = True
 
-            if payload.pop("$ext", None):
+            if isinstance(payload, dict) and payload.pop("$ext", None):
                 raise exceptions.MisplacedExtBlockException(
                     "json",
                 )
