@@ -147,6 +147,10 @@ class TestEvalExpression:
                 description="test",
             )
 
+    def test_response_with_non_string_key(self):
+        with pytest.raises(exceptions.EvalError):
+            eval_expression("True", {}, response={1: "x"}, description="test")
+
 
 class TestMultilineExpression:
     """An 'expression' can be several statements, the last of which is the result"""

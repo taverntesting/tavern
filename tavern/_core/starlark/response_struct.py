@@ -46,7 +46,10 @@ def create_response_struct(
 
         # Try to parse JSON body, fall back to raw content
         if "application/json" in content_type:
-            body = response.json()
+            try:
+                body = response.json()
+            except ValueError:
+                body = response.content
         else:
             body = response.content
 

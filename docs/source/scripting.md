@@ -430,7 +430,8 @@ resp = run_stage("verify_data", extra_vars={
 - `name` (string, required): Stage ID to execute
 - `continue_on_fail` (bool, optional): If `True`, return a failed response instead of raising an exception. Default:
   `False`
-- `extra_vars` (dict, optional): Additional variables to merge into the stage's configuration
+- `extra_vars` (dict, optional): Additional variables to merge into the stage's configuration. These only apply to this
+  stage, but any value the stage saves is available to later stages, even if it has the same name as one of these
 
 **Return value:** A response struct with properties:
 
@@ -441,7 +442,8 @@ resp = run_stage("verify_data", extra_vars={
 
 The struct also has properties specific to the response type, currently only available for HTTP responses:
 
-- `.body`: Response body (parsed JSON if `Content-Type` is `application/json`, otherwise raw bytes)
+- `.body`: Response body (parsed JSON if `Content-Type` is `application/json` and the body is valid JSON, otherwise raw
+  bytes)
 - `.status_code`: HTTP status code
 - `.headers`: Response headers
 - `.cookies`: Response cookies
