@@ -183,6 +183,42 @@ In earlier versions of Tavern, `details` was a string that Tavern compared with 
 A string `details` still works, but it gives a warning. The next major version will remove it.
 Use `error_message` instead.
 
+### Scripting
+
+The `fail_if` and `retry_until` keys of a stage can read the status, error message, body and details of the
+response. They have the same names as in the `grpc_response` block. The `if` key decides whether to run a stage, using
+values saved from earlier stages:
+
+```yaml
+stages:
+  - name: Say hello
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: "John"
+    grpc_response:
+      status: "OK"
+      save:
+        body:
+          greeting: message
+    # Retry if the server is still starting, but not if it rejected the request
+    max_retries: 5
+    delay_after: 1
+    fail_if: response.status == "INVALID_ARGUMENT"
+
+  - name: Only say hello again if the first greeting was for John
+    if: '"John" in "{greeting}"'
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: "John again"
+    grpc_response:
+      status: "OK"
+```
+
+The same response values are available in a `control_flow` script. See [scripting](scripting.md) for how to turn this
+on, and for the type of each value.
+
 ## Loading protobuf definitions
 
 There are 3 different ways Tavern will try to load the appropriate proto definitions:

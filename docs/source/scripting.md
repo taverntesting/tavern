@@ -271,7 +271,8 @@ Note that:
   evaluate the expression against, so the stage is just retried.
 - Values in the `save` block of an attempt which failed verification are **not** saved, so if a stage finishes because
   `retry_until` was `True` rather than because it passed, later stages will not see them.
-- `retry_until` also applies to a stage run with `run_stage()` in a `control_flow` script.
+- `retry_until` also applies to a stage run with `run_stage()` in a `control_flow` script. If it accepts a response which
+  did not match the response block, `.success` is `True`, so check the response itself if the script needs to know.
 
 ### Failing fast with `fail_if`
 
@@ -436,15 +437,44 @@ resp = run_stage("verify_data", extra_vars={
 
 - `.failed` (bool): `True` if the stage failed
 - `.success` (bool): `True` if the stage succeeded
-- `.request_vars`: Variables captured during request execution
-- `.stage_name`: Name of the executed stage
+- `.request_vars` (`dict`): Variables captured during request execution
+- `.stage_name` (`str`): Name of the executed stage
 
-The struct also has properties specific to the response type, currently only available for HTTP responses:
+The struct also has properties specific to the response type. For HTTP responses:
 
-- `.body`: Response body (parsed JSON if `Content-Type` is `application/json`, otherwise raw bytes)
-- `.status_code`: HTTP status code
-- `.headers`: Response headers
-- `.cookies`: Response cookies
+- `.body` (any JSON type, usually `dict` or `list`): Parsed body if `Content-Type` is `application/json` and it is valid
+  JSON, otherwise the raw bytes as an [opaque object](#type-restrictions), which can only be passed to the [`re` functions](#regex-functions)
+- `.status_code` (`int`): HTTP status code
+- `.headers` (`dict[str, str]`): Response headers. The names are always lowercase, for example
+  `resp.headers["content-type"]`
+- `.cookies` (`dict[str, str]`): Values of the cookies set by the response, by name
+
+For gRPC responses, with the same names as the keys in the `grpc_response` block:
+
+- `.status` (`str`): Name of the status code, such as `"OK"` or `"NOT_FOUND"`
+- `.error_message` (`str`): Error message of the response (an empty string if there is none)
+- `.body` (any JSON type, usually `dict`): Response message, or `None` if the status is not `OK`. Some of the standard
+  protobuf messages are not a `dict`, for example a `google.protobuf.Timestamp` is a string. 64-bit integer fields are
+  strings, so convert them before comparing them with a number, for example `int(resp.body["count"]) > 5`
+- `.details` (`list[dict]`): The [rich error details](grpc.md) attached to the response, each one with an `@type` key.
+  Empty if there are none, or if they could not be decoded
+
+A stage that fails with `continue_on_fail=True` has these properties too, so a script can look at the response to decide
+what to do next. They are missing if there is no response to read, for example because Tavern could not connect to an HTTP
+server. Use `hasattr(resp, "status_code")` to check for this, or `hasattr(resp, "status")` for gRPC.
+
+A gRPC server that cannot be reached gives the status `"UNAVAILABLE"`, unless Tavern has to use
+[server reflection](grpc.md#server-reflection) to find the service. The stage then fails before it sends the request, so
+there is no response.
+
+```starlark
+resp = run_stage("get_user", continue_on_fail=True)
+if resp.failed:
+    if hasattr(resp, "status_code") and resp.status_code == 404:
+        run_stage("create_user")
+    else:
+        fail("could not get the user")
+```
 
 ### Regex Functions
 
@@ -640,12 +670,14 @@ control_flow: |
 
 ## Current Limitations
 
-### HTTP-Only Support
+### HTTP and gRPC Only
 
-**Important:** Starlark control flow currently only works with HTTP/REST tests. Other protocol backends (MQTT, gRPC,
+**Important:** Starlark control flow currently only works with HTTP/REST and gRPC tests. Other protocol backends (MQTT,
 GraphQL) are not yet supported.
 
-Attempting to use `run_stage()` - or `retry_until`/`fail_if` - with non-HTTP stages will raise a `NotImplementedError`.
+Attempting to use `run_stage()` - or `retry_until`/`fail_if` - with MQTT or GraphQL stages will raise a
+`NotImplementedError`. The exception is a stage that fails with `continue_on_fail=True`, which returns a response struct
+without the properties specific to the response type.
 The `if` key works with any backend, as it only sees test variables.
 
 ### Error Messages
@@ -731,7 +763,7 @@ includes, regex extraction, retry patterns, and the per-stage `if`/`retry_until`
 - Add more library functions. Currently only `re` is available, starlark-go
   has [starlib](https://github.com/qri-io/starlib) which exposes a lot of useful functions (math, hashing, base64,
   etc).
-- Support MQTT, gRPC, GraphQL. This becomes a bit more complicated with the new custom backend functionality.
+- Support MQTT, GraphQL. This becomes a bit more complicated with the new custom backend functionality.
 - Make error messages more helpful.
 - Add more helper functions (ensure JWT is valid, sleeping (time module?), etc).
     - Make this auto-export functions into either this document with mkdocstrings into

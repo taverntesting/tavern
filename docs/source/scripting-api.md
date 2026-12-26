@@ -43,14 +43,25 @@ an exception\. Default: False
 
 - `A struct with properties`: - failed \(bool\): True if stage failed
     - success \(bool\): True if stage succeeded
-    - request\_vars: Variables captured during request execution
-    - stage\_name: Name of the executed stage
+    - request\_vars \(dict\): Variables captured during request execution
+    - stage\_name \(str\): Name of the executed stage
 
 For HTTP responses, also includes:
-    - body: Response body \(parsed JSON if Content-Type is application/json\)
-    - status\_code: HTTP status code
-    - headers: Response headers
-    - cookies: Response cookies
+    - body \(any JSON type, usually dict or list\): Parsed body if Content-Type is
+      application/json and it is valid JSON, otherwise the raw bytes as an opaque
+      object, which can only be passed to the 're' functions
+    - status\_code \(int\): HTTP status code
+    - headers \(dict\[str, str\]\): Response headers, with lowercase names
+    - cookies \(dict\[str, str\]\): Values of the cookies set by the response, by name
+
+For gRPC responses, also includes:
+    - status \(str\): Name of the status code, such as "OK" or "NOT\_FOUND"
+    - error\_message \(str\): Error message of the response
+    - body \(any JSON type, usually dict\): Response message, or None if the status is
+      not OK\. 64-bit integer fields are strings
+    - details \(list\[dict\]\): The rich error details attached to the response
+
+A failed stage includes these too, unless there was no response from the server\.
 
 **Examples:**
 

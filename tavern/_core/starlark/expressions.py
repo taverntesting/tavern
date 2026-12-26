@@ -21,6 +21,8 @@ if TYPE_CHECKING:
 
     from tavern._core.pytest.config import TestConfig
 
+    from .response_struct import StarlarkResponse
+
 logger: logging.Logger = logging.getLogger(__name__)
 
 # Name the response dict is bound to before being turned into a struct
@@ -127,7 +129,7 @@ def eval_response_expression(
     stage: Mapping[str, Any],
     test_block_config: "TestConfig",
     *,
-    response: Any,
+    response: "StarlarkResponse | None",
     success: bool,
     request_vars: Mapping[str, Any],
 ) -> bool:
@@ -150,6 +152,7 @@ def eval_response_expression(
 
     Raises:
         exceptions.BadSchemaError: if the expression was not a string
+        exceptions.EvalError: as eval_stage_expression, with the response attached
     """
     from .response_struct import create_response_struct
 
@@ -165,13 +168,18 @@ def eval_response_expression(
         stage_name=stage.get("name", "unnamed-stage"),
     )
 
-    return eval_stage_expression(
-        key,
-        expr,
-        stage,
-        test_block_config,
-        response=response_values,
-    )
+    try:
+        return eval_stage_expression(
+            key,
+            expr,
+            stage,
+            test_block_config,
+            response=response_values,
+        )
+    except exceptions.EvalError as e:
+        # A script using 'continue_on_fail' can still read the response
+        e.response = response
+        raise
 
 
 def eval_expression(

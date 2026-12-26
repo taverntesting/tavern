@@ -34,8 +34,11 @@ def test_control_flow_requires_experimental_flag():
         ),
     )
 
-    # Should raise BadSchemaError when control_flow is used without the flag
-    with pytest.raises(exceptions.UnexpectedKeysError) as exc_info:
+    # Should raise UnexpectedKeysError when control_flow is used without the flag
+    with (
+        patch("tavern._core.run.get_extra_sessions") as sessions_mock,
+        pytest.raises(exceptions.UnexpectedKeysError) as exc_info,
+    ):
         run_test(
             pathlib.Path("/fake/path.tavern.yaml"),
             test_spec,
@@ -45,6 +48,8 @@ def test_control_flow_requires_experimental_flag():
     assert "control_flow requires --tavern-experimental-starlark-pipeline flag" in str(
         exc_info.value
     )
+    # Opening a session can run code, such as importing protobuf modules
+    sessions_mock.assert_not_called()
 
 
 def test_control_flow_works_with_experimental_flag():
