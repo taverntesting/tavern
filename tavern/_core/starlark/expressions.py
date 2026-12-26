@@ -216,9 +216,14 @@ def eval_expression(
     module_globals = get_globals()
 
     if response is not None:
-        module[_RESPONSE_DICT_NAME] = to_starlark(dict(response))
-        prelude = starlark.parse(description, _RESPONSE_PRELUDE, dialect=dialect)
-        starlark.eval(module, prelude, module_globals)
+        try:
+            module[_RESPONSE_DICT_NAME] = to_starlark(dict(response))
+            prelude = starlark.parse(description, _RESPONSE_PRELUDE, dialect=dialect)
+            starlark.eval(module, prelude, module_globals)
+        except (starlark.StarlarkError, exceptions.StarlarkConversionError) as e:
+            raise exceptions.EvalError(
+                f"Error converting response for Starlark expression for {description} ({e})"
+            ) from e
 
     try:
         ast = starlark.parse(description, formatted, dialect=dialect)

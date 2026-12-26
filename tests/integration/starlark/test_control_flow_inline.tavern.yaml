@@ -302,6 +302,68 @@ control_flow: |
   run_stage("use_saved_value")
 
 ---
+test_name: Test control_flow keeps a saved value with the same name as an extra_var
+
+stages:
+  - name: Echo a value and save it over the variable it came from
+    id: echo_and_overwrite
+    request:
+      url: "{global_host}/echo"
+      method: POST
+      json:
+        value: "new-{my_value}"
+    response:
+      status_code: 200
+      save:
+        json:
+          my_value: value
+
+  - name: Use the overwritten value
+    id: use_overwritten_value
+    request:
+      url: "{global_host}/echo"
+      method: POST
+      json:
+        value: "{my_value}"
+    response:
+      status_code: 200
+      json:
+        value: "new-value"
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+  run_stage("echo_and_overwrite", extra_vars={"my_value": "value"})
+  run_stage("use_overwritten_value")
+
+---
+test_name: Test variables with integer keys can be used from starlark
+
+includes:
+  - name: Integer keys
+    description: A variable with integer keys
+    variables:
+      codes:
+        1: one
+
+stages:
+  - name: Echo a value
+    id: echo_with_integer_keys
+    request:
+      url: "{global_host}/echo"
+      method: POST
+      json:
+        value: "one"
+    response:
+      status_code: 200
+    fail_if: response.request_vars["codes"]["1"] != response.body["value"]
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+  resp = run_stage("echo_with_integer_keys")
+  if resp.request_vars["codes"]["1"] != "one":
+      fail("expected the integer key to be converted to a string")
+
+---
 test_name: Test control_flow with a ref to a global stage
 
 stages:

@@ -4,6 +4,8 @@ from typing import Any
 
 import requests
 
+from tavern._core import exceptions
+
 
 def create_response_struct(
     response: Any | None,
@@ -27,6 +29,8 @@ def create_response_struct(
         dict of response values
 
     Raises:
+        exceptions.InvalidJSONResponseError: if the response has a JSON content type but the
+            body is not valid JSON
         NotImplementedError: if the response is from a plugin which is not supported yet
     """
     base_dict: dict[str, Any] = {
@@ -44,9 +48,14 @@ def create_response_struct(
     if isinstance(response, requests.Response):
         content_type = response.headers.get("Content-Type", "")
 
-        # Try to parse JSON body, fall back to raw content
         if "application/json" in content_type:
-            body = response.json()
+            try:
+                body = response.json()
+            except ValueError as e:
+                raise exceptions.InvalidJSONResponseError(
+                    f"Response from stage '{stage_name}' (status code {response.status_code}) "
+                    f"had Content-Type '{content_type}' but the body was not valid JSON: {e}"
+                ) from e
         else:
             body = response.content
 
