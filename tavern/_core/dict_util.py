@@ -25,6 +25,32 @@ from .strict_util import StrictSetting, StrictSettingKinds, extract_strict_setti
 logger: logging.Logger = logging.getLogger(__name__)
 
 
+def _get_format_value(
+    formatter: string.Formatter, to_format: str, field_name: str, box_vars: Box
+) -> Any:
+    """Looks up the value of one format placeholder.
+
+    Args:
+        formatter: Formatter used to parse to_format
+        to_format: Whole format string, for the log message
+        field_name: Name in the placeholder, eg "response.users[0]"
+        box_vars: Box object containing variables for formatting
+
+    Raises:
+        MissingFormatError: If there is no such value in box_vars
+
+    Returns:
+        The value in box_vars
+    """
+    try:
+        return formatter.get_field(field_name, [], box_vars)[0]
+    except (KeyError, IndexError, AttributeError, TypeError) as e:
+        logger.error("Failed to resolve string '%s'", to_format)
+        logger.debug("Variables: %s", box_vars)
+        logger.error("Key(s) not found in format: %s", field_name)
+        raise exceptions.MissingFormatError(field_name) from e
+
+
 def _check_and_format_values(to_format: str, box_vars: Box) -> str:
     """Checks and formats a string with the given variables.
 
@@ -56,24 +82,13 @@ def _check_and_format_values(to_format: str, box_vars: Box) -> str:
         if field_name is None:
             continue
 
-        try:
-            would_replace = formatter.get_field(field_name, [], box_vars)[0]
-        except KeyError as e:
-            logger.error(
-                "Failed to resolve string '%s' with variables '%s'", to_format, box_vars
+        would_replace = _get_format_value(formatter, to_format, field_name, box_vars)
+        if not isinstance(would_replace, str | int | float):
+            logger.warning(
+                "Formatting '%s' will result in it being coerced to a string (it is a %s)",
+                field_name,
+                type(would_replace),
             )
-            logger.error("Key(s) not found in format: %s", field_name)
-            raise exceptions.MissingFormatError(field_name) from e
-        except IndexError as e:
-            logger.error("Empty format values are invalid")
-            raise exceptions.MissingFormatError(field_name) from e
-        else:
-            if not isinstance(would_replace, str | int | float):
-                logger.warning(
-                    "Formatting '%s' will result in it being coerced to a string (it is a %s)",
-                    field_name,
-                    type(would_replace),
-                )
 
     return to_format.format_map(box_vars)
 
@@ -129,7 +144,7 @@ def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
             "Conversion specifier '%s' will be ignored for %s", format_spec, to_format
         )
 
-    would_replace = formatter.get_field(field_name, [], box_vars)[0]
+    would_replace = _get_format_value(formatter, to_format, field_name, box_vars)
 
     if conversion is None:
         return would_replace

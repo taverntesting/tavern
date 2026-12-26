@@ -1,5 +1,6 @@
 import contextlib
 import json
+import logging
 import tempfile
 from textwrap import dedent
 from unittest.mock import Mock, patch
@@ -418,6 +419,41 @@ class TestFormatWithJson:
         )
 
         assert val == expected
+
+    @pytest.mark.parametrize("token", [str, ForceIncludeToken])
+    @pytest.mark.parametrize(
+        "to_format",
+        [
+            "{nope}",
+            "{user.nope}",
+            "{user[nope]}",
+            "{users[5]}",
+            "{users.name}",
+            "{users[name]}",
+            "{user.name.first}",
+            "{user[name][first]}",
+        ],
+    )
+    def test_missing_value(self, token, to_format):
+        """Anything that can't be looked up is a missing format variable"""
+        variables = {"user": {"name": "jeff"}, "users": [{"name": "jeff"}]}
+
+        with pytest.raises(exceptions.MissingFormatError) as e:
+            format_keys(token(to_format), variables)
+
+        assert str(e.value) == to_format[1:-1]
+
+    @pytest.mark.parametrize("token", [str, ForceIncludeToken])
+    def test_missing_value_does_not_log_other_variables(self, token, caplog):
+        """The other variables can be secrets, eg from tavern.env_vars"""
+        with (
+            caplog.at_level(logging.INFO),
+            pytest.raises(exceptions.MissingFormatError),
+        ):
+            format_keys(token("{user.nope}"), {"user": {}, "password": "hunter2"})
+
+        assert "user.nope" in caplog.text
+        assert "hunter2" not in caplog.text
 
     @pytest.mark.parametrize("to_format", ["gg{fd[0]}", "{fd[0]}gg"])
     def test_bad_format_string_extra_indexed(self, to_format):
