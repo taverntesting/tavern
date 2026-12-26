@@ -332,6 +332,27 @@ def yield_keyvals(block: Union[list, dict]) -> Iterator[tuple[list, str, str]]:
 Checked = typing.TypeVar("Checked", dict, Collection, str)
 
 
+def _bools_match(expected_val: Any, actual_val: Any) -> bool:
+    """Check that two values which compare equal also have bools in the same places
+
+    Python treats False == 0 and True == 1, but they are different values in a response
+
+    Example:
+
+        >>> _bools_match({"a": [1]}, {"a": [1.0]})
+        True
+        >>> _bools_match({"a": [1]}, {"a": [True]})
+        False
+    """
+    if isinstance(expected_val, dict):
+        return all(_bools_match(v, actual_val[k]) for k, v in expected_val.items())
+    if isinstance(expected_val, (list, tuple)):
+        return all(map(_bools_match, expected_val, actual_val))
+    if isinstance(expected_val, bool) or isinstance(actual_val, bool):
+        return expected_val is actual_val
+    return True
+
+
 def check_keys_match_recursive[Checked: (dict, Collection, str)](
     expected_val: Checked,
     actual_val: Checked,
@@ -415,6 +436,7 @@ def check_keys_match_recursive[Checked: (dict, Collection, str)](
 
     try:
         assert actual_val == expected_val  # noqa
+        assert _bools_match(expected_val, actual_val)  # noqa
     except AssertionError as e:
         # At this point, there is likely to be an error unless we're using any
         # of the type sentinels
