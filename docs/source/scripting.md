@@ -443,8 +443,8 @@ resp = run_stage("verify_data", extra_vars={
 
 The struct also has properties specific to the response type, currently only available for HTTP responses:
 
-- `.body`: Response body (parsed JSON if `Content-Type` is `application/json` and the body is valid JSON, otherwise raw
-  bytes)
+- `.body`: Response body (parsed JSON if `Content-Type` is `application/json`, otherwise raw bytes). The test fails if
+  `Content-Type` is `application/json` but the body is empty or is not valid JSON
 - `.status_code`: HTTP status code
 - `.headers`: Response headers
 - `.cookies`: Response cookies

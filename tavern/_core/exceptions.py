@@ -197,6 +197,10 @@ class StarlarkError(TavernException):
     """Exception when running a starlark stage, should only ever wrap another TavernException."""
 
 
+class InvalidJSONResponseError(TavernException):
+    """A response had a JSON content type but the body was not valid JSON"""
+
+
 class DependencyMissingError(TavernException):
     """Tried to use some functionality for which the 'extra' had not been installed."""
 
