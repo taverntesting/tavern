@@ -220,8 +220,7 @@ def eval_expression(
             module[_RESPONSE_DICT_NAME] = to_starlark(dict(response))
             prelude = starlark.parse(description, _RESPONSE_PRELUDE, dialect=dialect)
             starlark.eval(module, prelude, module_globals)
-        except (TypeError, starlark.StarlarkError) as e:
-            # starlark raises a TypeError for a dict key which is not a string
+        except starlark.StarlarkError as e:
             raise exceptions.EvalError(
                 f"Error converting response for Starlark expression for {description} ({e})"
             ) from e

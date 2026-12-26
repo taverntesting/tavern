@@ -336,6 +336,34 @@ control_flow: |
   run_stage("use_overwritten_value")
 
 ---
+test_name: Test variables with integer keys can be used from starlark
+
+includes:
+  - name: Integer keys
+    description: A variable with integer keys
+    variables:
+      codes:
+        1: one
+
+stages:
+  - name: Echo a value
+    id: echo_with_integer_keys
+    request:
+      url: "{global_host}/echo"
+      method: POST
+      json:
+        value: "one"
+    response:
+      status_code: 200
+    fail_if: response.request_vars["codes"]["1"] != response.body["value"]
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+  resp = run_stage("echo_with_integer_keys")
+  if resp.request_vars["codes"]["1"] != "one":
+      fail("expected the integer key to be converted to a string")
+
+---
 test_name: Test control_flow with a ref to a global stage
 
 stages:

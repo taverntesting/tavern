@@ -147,9 +147,25 @@ class TestEvalExpression:
                 description="test",
             )
 
-    def test_response_with_non_string_key(self):
-        with pytest.raises(exceptions.EvalError):
-            eval_expression("True", {}, response={1: "x"}, description="test")
+    def test_response_which_can_not_be_converted(self):
+        with pytest.raises(exceptions.EvalError, match="Error converting response"):
+            eval_expression(
+                "True", {}, response={"body": float("nan")}, description="test"
+            )
+
+    def test_response_with_non_string_keys(self):
+        """Keys which are not strings are converted to strings"""
+        response = {"request_vars": {"codes": {1: "one"}}}
+
+        assert (
+            eval_expression(
+                "response.request_vars['codes']['1'] == 'one'",
+                {},
+                response=response,
+                description="test",
+            )
+            is True
+        )
 
 
 class TestMultilineExpression:

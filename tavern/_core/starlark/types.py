@@ -10,7 +10,8 @@ logger = logging.getLogger(__name__)
 def to_starlark(obj: Any) -> Any:
     """Recursively convert an arbitrary Python object to a Starlark-safe value.
 
-    Primitives, dicts (with string keys) and lists are kept as-is (recursed).
+    Primitives, dicts and lists are kept as-is (recursed), except that dict keys are
+    converted to strings, the only type of key starlark accepts from Python.
     Everything else is wrapped in an ``OpaquePythonObject`` so it can be passed
     through Starlark without triggering JSON serialisation.
     """
@@ -24,7 +25,7 @@ def to_starlark(obj: Any) -> Any:
     if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
         return to_starlark(dataclasses.asdict(obj))
     if isinstance(obj, dict):
-        return {k: to_starlark(v) for k, v in obj.items()}
+        return {str(k): to_starlark(v) for k, v in obj.items()}
     if isinstance(obj, list | tuple):
         return [to_starlark(item) for item in obj]
     return starlark.OpaquePythonObject(obj)
