@@ -147,11 +147,10 @@ class TestEvalExpression:
                 description="test",
             )
 
-    def test_response_which_can_not_be_converted(self):
+    @pytest.mark.parametrize("body", [float("nan"), {1: "a", "1": "b"}])
+    def test_response_which_can_not_be_converted(self, body):
         with pytest.raises(exceptions.EvalError, match="Error converting response"):
-            eval_expression(
-                "True", {}, response={"body": float("nan")}, description="test"
-            )
+            eval_expression("True", {}, response={"body": body}, description="test")
 
     def test_response_with_non_string_keys(self):
         """Keys which are not strings are converted to strings"""

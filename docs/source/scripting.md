@@ -438,7 +438,8 @@ resp = run_stage("verify_data", extra_vars={
 - `.failed` (bool): `True` if the stage failed
 - `.success` (bool): `True` if the stage succeeded
 - `.request_vars`: Variables captured during request execution. Dictionary keys are always strings, so a variable defined
-  as `codes: {1: one}` is read with `resp.request_vars["codes"]["1"]`
+  as `codes: {1: one}` is read with `resp.request_vars["codes"]["1"]`. It is an error for two keys in a dictionary to
+  convert to the same string, such as `1` and `"1"`
 - `.stage_name`: Name of the executed stage
 
 The struct also has properties specific to the response type, currently only available for HTTP responses:

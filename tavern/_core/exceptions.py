@@ -197,6 +197,10 @@ class StarlarkError(TavernException):
     """Exception when running a starlark stage, should only ever wrap another TavernException."""
 
 
+class StarlarkConversionError(TavernException):
+    """A Python value could not be converted to a Starlark value"""
+
+
 class InvalidJSONResponseError(TavernException):
     """A response had a JSON content type but the body was not valid JSON"""
 
