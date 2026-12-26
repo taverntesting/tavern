@@ -113,6 +113,15 @@ class TestSave:
 
         assert saved == {"test_search": "breadsticks"}
 
+    def test_blank_redirect_query_param(self, example_response, includes):
+        """A parameter without a value in the redirect location is an empty string"""
+        r = RestResponse(Mock(), "Test 1", example_response, includes)
+        response = Mock(headers={"location": "www.example.com?error=&state&code=1"})
+
+        params = r._get_redirect_query_params(response)
+
+        assert params == {"error": "", "state": "", "code": "1"}
+
     @pytest.mark.parametrize("save_from", ("json", "headers", "redirect_query_params"))
     def test_bad_save(self, save_from, example_response, includes):
         example_response["save"] = {save_from: {"abc": "123"}}
