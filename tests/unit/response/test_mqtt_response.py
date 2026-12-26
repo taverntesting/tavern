@@ -127,6 +127,38 @@ class TestResponse:
         )
         assert message.count("Got unexpected payload on topic '/d/e/f': 'goodbye'") == 1
 
+    @pytest.mark.parametrize(
+        "expected_json, payload",
+        [
+            ([1, {"id": 2}], '[1, {"id": 2}]'),
+            (5, "5"),
+            ("hello", '"hello"'),
+            (False, "false"),
+        ],
+    )
+    def test_json_other_than_object(self, includes, expected_json, payload):
+        """'json' can be any json value, not only an object"""
+
+        expected = {"topic": "/a/b/c", "json": expected_json}
+        fake_message = FakeMessage({"topic": "/a/b/c", "payload": payload})
+
+        verifier = self._get_fake_verifier(expected, [fake_message], includes)
+
+        verifier.verify(expected)
+
+        assert len(verifier.received_messages) == 1
+
+    def test_json_list_mismatch_fails(self, includes):
+        """A list with different items is reported as a normal test failure"""
+
+        expected = {"topic": "/a/b/c", "json": [1, 2]}
+        fake_message = FakeMessage({"topic": "/a/b/c", "payload": "[1, 3]"})
+
+        verifier = self._get_fake_verifier(expected, [fake_message], includes)
+
+        with pytest.raises(exceptions.TestFailError):
+            verifier.verify(expected)
+
     def test_multiple_json_on_same_topic(self, includes):
         """A message is checked against every json block for its topic"""
 
