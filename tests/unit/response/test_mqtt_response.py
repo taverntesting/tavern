@@ -145,6 +145,17 @@ class TestResponse:
 
         assert len(verifier.received_messages) == 2
 
+    def test_json_bool_does_not_match_number(self, includes):
+        """A 0 in the payload is not the same as an expected false"""
+
+        expected = {"topic": "/a/b/c", "json": {"a": False}}
+        fake_message = FakeMessage({"topic": "/a/b/c", "payload": '{"a": 0}'})
+
+        verifier = self._get_fake_verifier(expected, [fake_message], includes)
+
+        with pytest.raises(exceptions.TestFailError):
+            verifier.verify(expected)
+
     def test_correct_message(self, includes):
         """Both correct matches"""
 

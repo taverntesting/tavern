@@ -7,7 +7,7 @@ import logging
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Optional, Union
+from typing import Any, Optional, Union
 
 from paho.mqtt.client import MQTTMessage
 
@@ -301,26 +301,7 @@ class _MessageVerifier:
         elif self.expected_payload is ANYTHING:
             logger.info("Got message on %s matching !anything token", topic)
             return True
-        elif msg.payload != self.expected_payload:
-            if self.expect_json_payload:
-                try:
-                    check_keys_match_recursive(
-                        self.expected_payload,
-                        msg.payload,
-                        [],
-                        strict=self.block_strictness,
-                    )
-                except exceptions.KeyMismatchError:
-                    # Just want to log the mismatch
-                    pass
-                else:
-                    logger.info(
-                        "Got expected message in '%s' with expected payload",
-                        msg.topic,
-                    )
-                    logger.debug("Matched payload was '%s", msg.payload)
-                    return True
-
+        elif not self._payload_matches(msg.payload):
             addwarning(
                 "Got unexpected payload on topic '%s': '%s' (expected '%s')",
                 msg.topic,
@@ -336,6 +317,23 @@ class _MessageVerifier:
             return True
 
         return False
+
+    def _payload_matches(self, payload: Any) -> bool:
+        """Whether a received payload, already decoded if it is json, is the expected one"""
+        if not self.expect_json_payload:
+            return payload == self.expected_payload
+
+        try:
+            check_keys_match_recursive(
+                self.expected_payload,  # ty: ignore[invalid-argument-type]
+                payload,
+                [],
+                strict=self.block_strictness,
+            )
+        except exceptions.KeyMismatchError:
+            return False
+
+        return True
 
     @staticmethod
     def _get_payload_vals(expected: Mapping) -> tuple[Optional[Union[str, dict]], bool]:
