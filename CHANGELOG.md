@@ -1,5 +1,7 @@
 # Changelog
 
+## 4.1.2           Always send content_encoding if provided by the user (2026-12-27)
+
 ## 4.1.1           fix path separator on non-unix platforms (2026-12-27)
 
 # 4.1.0           fix boolean matching in comparison (2026-12-27)
