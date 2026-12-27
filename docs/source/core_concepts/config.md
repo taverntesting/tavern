@@ -250,8 +250,9 @@ TAVERN_INCLUDE search path, the variables will
 automatically be loaded and available for formatting as before. Multiple include
 files can be specified.
 
-The environment variable TAVERN_INCLUDE can contain a : separated list of
-paths to search for include files. Each path in TAVERN_INCLUDE has
+The environment variable TAVERN_INCLUDE can contain a list of paths to search
+for include files, separated like `PATH`: with `:` on Linux and macOS and `;`
+on Windows. Each path in TAVERN_INCLUDE has
 environment variables expanded before it is searched.
 
 ### Including global configuration files
