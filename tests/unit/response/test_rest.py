@@ -122,6 +122,15 @@ class TestSave:
 
         assert params == {"error": "", "state": "", "code": "1"}
 
+    def test_repeated_redirect_query_param(self, example_response, includes):
+        """A blank value does not hide another value of the same parameter"""
+        r = RestResponse(Mock(), "Test 1", example_response, includes)
+        response = Mock(headers={"location": "www.example.com?code=&code=abc&code=d"})
+
+        params = r._get_redirect_query_params(response)
+
+        assert params == {"code": "abc"}
+
     @pytest.mark.parametrize("save_from", ("json", "headers", "redirect_query_params"))
     def test_bad_save(self, save_from, example_response, includes):
         example_response["save"] = {save_from: {"abc": "123"}}

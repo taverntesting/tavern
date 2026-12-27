@@ -33,8 +33,10 @@ class RestResponse(CommonResponse):
         else:
             parsed = urlparse(redirect_url)
             qp = parsed.query
+            # For a repeated key, use the first value that is not blank
             redirect_query_params = {
-                i: j[0] for i, j in parse_qs(qp, keep_blank_values=True).items()
+                i: next(filter(None, j), "")
+                for i, j in parse_qs(qp, keep_blank_values=True).items()
             }
 
         return redirect_query_params
