@@ -43,7 +43,7 @@ def _get_include_dirs(test_file_path: Optional[str] = None) -> list:
     if env_var_name in os.environ:
         env_paths = [
             os.path.expandvars(path_part)
-            for path_part in os.environ[env_var_name].split(":")
+            for path_part in os.environ[env_var_name].split(os.pathsep)
         ]
         dirs.extend(env_paths)
 
@@ -58,7 +58,7 @@ def _find_file_in_include_path(
     This searches in the following order:
     1. Directory containing the test file (if test_file_path is provided)
     2. Current working directory
-    3. Paths listed in TAVERN_INCLUDE environment variable (colon-separated)
+    3. Paths listed in TAVERN_INCLUDE environment variable (separated by os.pathsep)
 
     Args:
         filename: The filename or relative path to search for

@@ -12,6 +12,7 @@ import yaml
 
 from tavern._core import exceptions
 from tavern._core.files import _find_file_in_include_path, _get_include_dirs
+from tavern._core.loader import IncludeLoader, get_include_dirs
 from tavern._core.pytest.file import YamlFile
 from tavern._core.pytest.item import YamlItem
 
@@ -173,9 +174,18 @@ class TestGetIncludeDirs:
         monkeypatch.delenv("TAVERN_INCLUDE", raising=False)
         path1 = str(tmp_path / "inc1")
         path2 = str(tmp_path / "inc2")
-        monkeypatch.setenv("TAVERN_INCLUDE", f"{path1}:{path2}")
+        monkeypatch.setenv("TAVERN_INCLUDE", os.pathsep.join([path1, path2]))
         dirs = _get_include_dirs()
         assert dirs == [os.path.curdir, path1, path2]
+
+    def test_windows_paths_keep_drive_letters(self, monkeypatch):
+        """On Windows the paths are separated by ';' and contain ':'"""
+        monkeypatch.setattr(os, "pathsep", ";")
+        monkeypatch.setenv("TAVERN_INCLUDE", r"C:\inc1;D:\inc2")
+        assert _get_include_dirs() == [os.path.curdir, r"C:\inc1", r"D:\inc2"]
+
+        monkeypatch.setattr(IncludeLoader, "env_path_list", None)
+        assert list(get_include_dirs(["root"])) == ["root", r"C:\inc1", r"D:\inc2"]
 
     def test_env_var_expansion(self, tmp_path, monkeypatch):
         monkeypatch.delenv("TAVERN_INCLUDE", raising=False)
