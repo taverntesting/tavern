@@ -220,8 +220,7 @@ class GraphQLResponse(CommonResponse):
             op_name = expected_resp["subscription"]
             # Process successful subscription response
             body = response
-            if "json" in expected_resp:
-                self._validate_block("json", body)
+            self._validate_block("data", body, read_from=expected_resp)
 
             attach_yaml(
                 {"ws_op": op_name, "body": body},

@@ -1,8 +1,12 @@
 from unittest.mock import Mock
 
+import pytest
 import requests
+from graphql import ExecutionResult
 
-from tavern._plugins.graphql.client import GraphQLClient
+from tavern._core import exceptions
+from tavern._core.strict_util import StrictLevel
+from tavern._plugins.graphql.client import GraphQLClient, GraphQLResponseLike
 from tavern._plugins.graphql.response import GraphQLResponse
 
 
@@ -91,3 +95,165 @@ class TestGraphQLResponse:
             "Invalid GraphQL top-level keys: {'other'}. Only 'data' and 'errors' are allowed"
             in response.errors[1]
         )
+
+
+class TestGraphQLSubscriptionResponse:
+    @staticmethod
+    def _subscription_generator(*messages):
+        async def _gen():
+            for message in messages:
+                yield message
+
+        return _gen()
+
+    def test_subscription_data_matches(self, graphql_test_block_config):
+        expected = {
+            "graphql_responses": [
+                {
+                    "subscription": "GetUser",
+                    "data": {"user": {"id": 1, "name": "Alice"}},
+                }
+            ]
+        }
+
+        with GraphQLClient() as client:
+            client._subscriptions["GetUser"] = self._subscription_generator(
+                {"user": {"id": 1, "name": "Alice"}}
+            )
+            verifier = GraphQLResponse(
+                client, "test", expected, graphql_test_block_config
+            )
+            verifier.verify(GraphQLResponseLike(result=None))
+
+    def test_subscription_data_mismatch_fails(self, graphql_test_block_config):
+        expected = {
+            "graphql_responses": [
+                {
+                    "subscription": "GetUser",
+                    "data": {"user": {"id": 1, "name": "Alice"}},
+                }
+            ]
+        }
+
+        with GraphQLClient() as client:
+            client._subscriptions["GetUser"] = self._subscription_generator(
+                {"user": {"id": 1, "name": "Bob"}}
+            )
+            verifier = GraphQLResponse(
+                client, "test", expected, graphql_test_block_config
+            )
+            with pytest.raises(exceptions.TestFailError):
+                verifier.verify(GraphQLResponseLike(result=None))
+
+    def test_subscription_data_respects_strictness(self, graphql_test_block_config):
+        actual = {"user": {"id": 1, "name": "Alice", "extra": "unexpected"}}
+
+        with GraphQLClient() as client:
+            client._subscriptions["GetUser"] = self._subscription_generator(actual)
+            strict_verifier = GraphQLResponse(
+                client,
+                "test",
+                {
+                    "graphql_responses": [
+                        {
+                            "subscription": "GetUser",
+                            "data": {"user": {"id": 1, "name": "Alice"}},
+                        }
+                    ]
+                },
+                graphql_test_block_config.with_strictness(StrictLevel.all_on()),
+            )
+            with pytest.raises(exceptions.TestFailError):
+                strict_verifier.verify(GraphQLResponseLike(result=None))
+
+        with GraphQLClient() as client:
+            client._subscriptions["GetUser"] = self._subscription_generator(actual)
+            lenient_verifier = GraphQLResponse(
+                client,
+                "test",
+                {
+                    "graphql_responses": [
+                        {
+                            "subscription": "GetUser",
+                            "data": {"user": {"id": 1, "name": "Alice"}},
+                        }
+                    ]
+                },
+                graphql_test_block_config.with_strictness(StrictLevel.all_off()),
+            )
+            lenient_verifier.verify(GraphQLResponseLike(result=None))
+
+    def test_subscription_without_data_block_passes(self, graphql_test_block_config):
+        expected = {
+            "graphql_responses": [
+                {
+                    "subscription": "GetUser",
+                }
+            ]
+        }
+
+        with GraphQLClient() as client:
+            client._subscriptions["GetUser"] = self._subscription_generator(
+                {"user": {"id": 1, "name": "Alice"}}
+            )
+            verifier = GraphQLResponse(
+                client, "test", expected, graphql_test_block_config
+            )
+            verifier.verify(GraphQLResponseLike(result=None))
+
+    def test_multiple_subscriptions_validate_each_expected_data(
+        self, graphql_test_block_config
+    ):
+        expected = {
+            "graphql_responses": [
+                {
+                    "subscription": "FirstSub",
+                    "data": {"user": {"id": 1, "name": "Alice"}},
+                },
+                {
+                    "subscription": "SecondSub",
+                    "data": {"user": {"id": 2, "name": "Bob"}},
+                },
+            ]
+        }
+
+        with GraphQLClient() as client:
+            client._subscriptions["FirstSub"] = self._subscription_generator(
+                {"user": {"id": 1, "name": "Alice"}}
+            )
+            client._subscriptions["SecondSub"] = self._subscription_generator(
+                {"user": {"id": 2, "name": "Wrong"}}
+            )
+            verifier = GraphQLResponse(
+                client, "test", expected, graphql_test_block_config
+            )
+            with pytest.raises(exceptions.TestFailError):
+                verifier.verify(GraphQLResponseLike(result=None))
+
+    def test_sync_and_subscription_validate_independently(
+        self, graphql_test_block_config
+    ):
+        expected = {
+            "graphql_responses": [
+                {
+                    "subscription": "GetUser",
+                    "data": {"user": {"id": 1, "name": "Alice"}},
+                },
+                {
+                    "data": {"updateUser": {"id": 1, "name": "Alice"}},
+                },
+            ]
+        }
+        sync_response = GraphQLResponseLike(
+            result=ExecutionResult(data={"updateUser": {"id": 1, "name": "Alice"}})
+        )
+
+        with GraphQLClient() as client:
+            client._subscriptions["GetUser"] = self._subscription_generator(
+                {"user": {"id": 1, "name": "Bob"}}
+            )
+            verifier = GraphQLResponse(
+                client, "test", expected, graphql_test_block_config
+            )
+            with pytest.raises(exceptions.TestFailError):
+                verifier.verify(sync_response)

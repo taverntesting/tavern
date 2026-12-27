@@ -27,6 +27,23 @@ from .types import to_starlark
 logger: logging.Logger = logging.getLogger(__name__)
 
 
+class _StageVariables(dict):
+    """Variables for one stage, which records the keys written while it runs."""
+
+    def __init__(self, variables: Mapping[str, Any]):
+        super().__init__(variables)
+        self.written: set[str] = set()
+
+    def __setitem__(self, key: str, value: Any) -> None:
+        self.written.add(key)
+        super().__setitem__(key, value)
+
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        # dict.update does not call __setitem__
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
+
+
 @dataclasses.dataclass
 class StageResponse:
     """Response from running a stage.
@@ -147,9 +164,14 @@ class StarlarkPipelineRunner:
         stage_name = stage.get("name", "unnamed-stage")
 
         if extra_vars:
-            test_config = self._test_config.with_new_variables()
-            test_config.variables.update(extra_vars)
+            stage_variables = _StageVariables(
+                {**self._test_config.variables, **extra_vars}
+            )
+            test_config = dataclasses.replace(
+                self._test_config, variables=stage_variables
+            )
         else:
+            stage_variables = None
             test_config = self._test_config
 
         runner = _TestRunner(
@@ -175,10 +197,14 @@ class StarlarkPipelineRunner:
                 stage_name=stage_name,
             )
 
-        if extra_vars:
+        if extra_vars and stage_variables is not None:
             # Keep values saved by the stage, but not the extra_vars themselves
             self._test_config.variables.update(
-                {k: v for k, v in test_config.variables.items() if k not in extra_vars}
+                {
+                    k: v
+                    for k, v in stage_variables.items()
+                    if k not in extra_vars or k in stage_variables.written
+                }
             )
 
         return StageResponse(
