@@ -413,6 +413,59 @@ stages:
 See the [Requests documentation](http://docs.python-requests.org/en/master/api/#requests.request)
 for more details about this option.
 
+## Using a proxy
+
+By default, Requests uses the proxies from the `http_proxy`, `https_proxy` and
+`no_proxy` environment variables. To send one request through a different proxy, use the
+`proxies` key, which maps a protocol to the URL of the proxy:
+
+```yaml
+---
+
+test_name: Send a request through a proxy
+
+stages:
+  - name: Get user info
+    request:
+      url: "{host}/userinfo"
+      method: GET
+      proxies:
+        http: "http://localhost:8500"
+        https: "http://localhost:8500"
+    response:
+      ...
+```
+
+An empty string means no proxy, even if one is set in the environment. Together with
+`parametrize`, this can run the same test with and without a proxy:
+
+```yaml
+---
+
+test_name: Get the same response from the real and the simulated service
+
+marks:
+  - parametrize:
+      key: proxy
+      vals:
+        - ""
+        - "http://localhost:8500"
+
+stages:
+  - name: Get user info
+    request:
+      url: "{host}/userinfo"
+      method: GET
+      proxies:
+        http: "{proxy}"
+        https: "{proxy}"
+    response:
+      ...
+```
+
+See the [Requests documentation](https://requests.readthedocs.io/en/latest/user/advanced/#proxies)
+for the other keys that can be used, such as a protocol and a host.
+
 ## Uploading files as part of the request
 
 To upload a file along with the request, the `files` key can be used:
