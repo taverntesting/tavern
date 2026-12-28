@@ -551,6 +551,28 @@ class TestGetFiles:
         assert file.content_type == "abc123"
         assert file.content_encoding == {"Content-Encoding": "def456"}
 
+    @pytest.mark.parametrize("suffix", ("", ".gz"))
+    def test_content_encoding_without_content_type(self, mock_stack, includes, suffix):
+        """Use the given encoding even if the content type can not be guessed"""
+
+        with tempfile.NamedTemporaryFile(suffix=suffix) as tfile:
+            request_args = {
+                "files": {
+                    "file1": {"file_path": tfile.name, "content_encoding": "def456"},
+                    "file2": tfile.name,
+                }
+            }
+
+            file_spec = get_file_arguments(request_args, mock_stack, includes)
+
+        file = file_spec["files"]["file1"]
+        assert file.content_type is None
+        assert file.content_encoding == {"Content-Encoding": "def456"}
+
+        file = file_spec["files"]["file2"]
+        assert file.content_type is None
+        assert file.content_encoding is None
+
     @pytest.mark.parametrize(
         "file_args",
         [
