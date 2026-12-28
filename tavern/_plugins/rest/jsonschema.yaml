@@ -57,8 +57,6 @@ definitions:
       proxies:
         description: Proxies to use for the request - a mapping of protocol, or protocol and host, to the URL of the proxy
         type: object
-        additionalProperties:
-          type: string
 
       method:
         description: HTTP method to use for request

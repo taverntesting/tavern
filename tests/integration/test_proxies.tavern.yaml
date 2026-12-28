@@ -40,6 +40,22 @@ stages:
         X-Integration-Value: _HelloWorld1
 
 ---
+test_name: Test an empty proxies key is the same as no key
+
+includes:
+  - !include common.yaml
+
+stages:
+  - name: Get the response directly
+    request:
+      url: "{host}/headers"
+      proxies:
+    response:
+      status_code: 200
+      headers:
+        X-Integration-Value: _HelloWorld1
+
+---
 test_name: Test cannot pass a proxy that is not in a mapping
 
 _xfail: verify
