@@ -574,6 +574,22 @@ stages:
 Specifying `follow_redirects` on a stage will override any global setting, so if
 you just want to change the behaviour for one stage then use this flag.
 
+Use `redirect_query_params` to check the query parameters of the URL in the
+`location` header of a redirect. The values are always strings. A parameter
+without a value, such as `state` in `?code=1&state=`, is treated as if it was
+not sent: checking for it fails, saving it gives `None`, and strict key checking
+does not report it. If a parameter is repeated, the first value that is not blank
+is used.
+
+To check for a blank parameter, match on the `location` header instead:
+
+```yaml
+response:
+  status_code: 302
+  headers:
+    location: !re_search "[?&]state=(&|$)"
+```
+
 ## Matching plain text responses
 
 If your API returns plain text (non-JSON) responses, you can use the `text` key
