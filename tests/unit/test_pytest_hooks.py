@@ -211,6 +211,31 @@ class TestMakeFile:
             with pytest.raises(exceptions.BadSchemaError):
                 get_parametrised_tests(marks)
 
+    @pytest.mark.parametrize(
+        ("key", "ext_val"),
+        (
+            ("a", {"$ext": {"function": "a:v"}}),
+            (["a"], [{"$ext": {"function": "a:v"}}]),
+        ),
+    )
+    def test_ext_function_in_every_combination(self, faker, key, ext_val):
+        """The ext function is used for every combination with another mark"""
+        with patch(
+            "tavern._core.pytest.file.get_wrapped_create_function",
+            lambda _: lambda: {"from_ext": 1},
+        ):
+            marks = [
+                {"parametrize": {"key": key, "vals": [ext_val]}},
+                {"parametrize": {"key": "b", "vals": [1, 2]}},
+            ]
+
+            tests = get_parametrised_tests(marks)
+
+        assert [t.parametrize_vars for t in tests] == [
+            {"a": {"from_ext": 1}, "b": 1},
+            {"a": {"from_ext": 1}, "b": 2},
+        ]
+
 
 def test_doc_string():
     args = mock_args()

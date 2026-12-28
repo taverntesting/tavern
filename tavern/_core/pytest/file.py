@@ -177,6 +177,12 @@ def _format_test_marks(
     return pytest_marks, formatted_marks
 
 
+def _copy_ext(value):
+    """Copy an ext function block, as loading it removes '$ext' and every combination
+    of the parametrized values needs it"""
+    return dict(value) if is_ext_function(value) else value
+
+
 def _maybe_load_ext(pair):
     """Try to load ext values"""
     key, value = pair
@@ -230,6 +236,7 @@ def _generate_parametrized_test_items(
         # NOTE: If test is invalid, test names generated here will be
         # very weird looking
         if isinstance(key, str):
+            value = _copy_ext(value)
             variables[key] = value
             flattened_values.append(value)
         else:
@@ -242,6 +249,7 @@ def _generate_parametrized_test_items(
                 )
 
             for subkey, subvalue in zip(key, value):
+                subvalue = _copy_ext(subvalue)
                 variables[subkey] = subvalue
                 flattened_values.append(subvalue)
 
