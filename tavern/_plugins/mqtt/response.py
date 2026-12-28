@@ -235,7 +235,7 @@ class MQTTResponse(BaseResponse):
             if msg.expected.get("unexpected"):
                 self._adderr(
                     "Got '%s' on topic '%s' marked as unexpected",
-                    msg.expected["payload"],
+                    msg.msg.payload,
                     topic,
                 )
 

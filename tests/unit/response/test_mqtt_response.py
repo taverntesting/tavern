@@ -284,6 +284,29 @@ class TestResponse:
         assert len(verifier.received_messages) == 1
         assert verifier.received_messages[0].topic == fake_message.topic
 
+    @pytest.mark.parametrize(
+        "expected_block, payload",
+        [
+            ({"json": {"status": "error"}}, '{"status": "error"}'),
+            ({"payload": ANYTHING}, "hello"),
+            ({}, ""),
+        ],
+    )
+    def test_unexpected_fail_shows_received(self, includes, expected_block, payload):
+        """The received message is reported whichever way it was matched"""
+
+        expected = {"topic": "/a/b/c", "unexpected": True, **expected_block}
+        fake_message = FakeMessage({"topic": "/a/b/c", "payload": payload})
+
+        verifier = self._get_fake_verifier(expected, [fake_message], includes)
+
+        shown = expected_block.get("json", payload)
+        with pytest.raises(
+            exceptions.TestFailError,
+            match=re.escape(f"Got '{shown}' on topic '/a/b/c' marked as unexpected"),
+        ):
+            verifier.verify(expected)
+
     @given(st.permutations([0, 1, 2]))
     @settings(
         max_examples=10,
