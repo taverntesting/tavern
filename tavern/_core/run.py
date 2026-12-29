@@ -580,7 +580,11 @@ class _TestRunner:
 
         tinctures.start_tinctures(stage)
 
-        response = r.run()
+        try:
+            response = r.run()
+        except BaseException:
+            tinctures.close()
+            raise
 
         tinctures.end_tinctures(expected, response)
 

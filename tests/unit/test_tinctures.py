@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tavern._core import exceptions
 from tavern._core.pytest.config import TavernInternalConfig, TestConfig
 from tavern._core.strict_util import StrictLevel
 from tavern._core.tincture import Tinctures, get_stage_tinctures
@@ -312,3 +313,75 @@ class TestGlobalTinctures:
 
         # Verify order: test, stage, global
         assert call_order == ["test_func", "stage_func", "global_func"]
+
+
+class TestTinctureCleanup:
+    def test_restart_without_end_closes_prior_generator(self):
+        """Calling start_tinctures again before end_tinctures closes prior generators."""
+        events = []
+
+        def gen_tincture(stage):
+            events.append(("start", stage["id"]))
+            try:
+                _expected, response = yield
+            except GeneratorExit:
+                events.append(("closed", stage["id"]))
+                raise
+            events.append(("end", stage["id"], response))
+
+        t = Tinctures([gen_tincture])
+        t.start_tinctures({"id": 1})
+        t.start_tinctures({"id": 2})
+        t.end_tinctures({}, "ok")
+
+        assert events == [("start", 1), ("closed", 1), ("start", 2), ("end", 2, "ok")]
+        assert t.needs_response == []
+
+    def test_end_tinctures_clears_needs_response_even_on_double_yield(self):
+        """end_tinctures clears and closes generators even when TinctureError is raised."""
+        closed = []
+
+        def double_yield(stage):
+            try:
+                yield
+                yield
+            except GeneratorExit:
+                closed.append("first")
+                raise
+
+        def single_yield(stage):
+            try:
+                yield
+            except GeneratorExit:
+                closed.append("second")
+                raise
+
+        t = Tinctures([double_yield, single_yield])
+        t.start_tinctures({})
+        with pytest.raises(exceptions.TinctureError, match="more than one yield"):
+            t.end_tinctures({}, None)
+
+        assert closed == ["first", "second"]
+        assert t.needs_response == []
+
+    def test_start_tinctures_closes_started_generators_on_error(self):
+        """If a later tincture raises during start_tinctures, earlier ones are closed."""
+        closed = []
+
+        def first(stage):
+            try:
+                yield
+            except GeneratorExit:
+                closed.append("first")
+                raise
+
+        def failing(stage):
+            raise RuntimeError("boom")
+            yield  # pragma: no cover
+
+        t = Tinctures([first, failing])
+        with pytest.raises(RuntimeError, match="boom"):
+            t.start_tinctures({})
+
+        assert closed == ["first"]
+        assert t.needs_response == []

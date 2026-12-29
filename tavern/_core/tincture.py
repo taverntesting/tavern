@@ -21,16 +21,30 @@ class Tinctures:
         default_factory=list
     )
 
+    def close(self) -> None:
+        """Close any pending generator tinctures and clear the list."""
+        if self.needs_response:
+            try:
+                for n in self.needs_response:
+                    n.close()
+            finally:
+                self.needs_response.clear()
+
     def start_tinctures(self, stage: collections.abc.Mapping) -> None:
+        self.close()
         results = [t(stage) for t in self.tinctures]
 
-        for r in results:
-            if inspect.isgenerator(r):
-                # Store generator and start it
-                self.needs_response.append(
-                    cast(Generator[None, tuple[Any, Any], None], r)
-                )
-                next(r)
+        try:
+            for r in results:
+                if inspect.isgenerator(r):
+                    # Store generator and start it
+                    self.needs_response.append(
+                        cast(Generator[None, tuple[Any, Any], None], r)
+                    )
+                    next(r)
+        except BaseException:
+            self.close()
+            raise
 
     def end_tinctures(self, expected: collections.abc.Mapping, response) -> None:
         """
@@ -48,13 +62,16 @@ class Tinctures:
                 "should not be called before accumulating tinctures which need a response"
             )
 
-        for n in self.needs_response:
-            try:
-                n.send((expected, response))
-            except StopIteration:
-                pass
-            else:
-                raise exceptions.TinctureError("Tincture had more than one yield")
+        try:
+            for n in self.needs_response:
+                try:
+                    n.send((expected, response))
+                except StopIteration:
+                    pass
+                else:
+                    raise exceptions.TinctureError("Tincture had more than one yield")
+        finally:
+            self.close()
 
 
 def get_stage_tinctures(
