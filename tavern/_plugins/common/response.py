@@ -152,14 +152,22 @@ class CommonResponse(BaseResponse):
         self,
         body: Any,
         response: ResponseLike,
+        read_from: Optional[Mapping] = None,
     ) -> dict:
         """Common save functionality"""
+        if read_from is None:
+            read_from = self.expected
+
         saved: dict = {}
 
-        logger.debug(f"Saving response to variables with {body} and {self.expected}")
+        logger.debug(f"Saving response to variables with {body} and {read_from}")
         if body is not None:
-            saved.update(self.maybe_get_save_values_from_save_block("json", body))
+            saved.update(
+                self.maybe_get_save_values_from_save_block(
+                    "json", body, outer_save_block=read_from
+                )
+            )
 
-        saved.update(self.maybe_get_save_values_from_ext(response, self.expected))
+        saved.update(self.maybe_get_save_values_from_ext(response, read_from))
 
         return saved

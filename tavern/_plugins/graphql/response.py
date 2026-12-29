@@ -48,22 +48,13 @@ class GraphQLResponse(CommonResponse):
                 "Only one graphql_response can be synchronous"
             )
 
-        expected["save"] = expected.get("save", {})
         for e in expected.get("graphql_responses", []):
-            save_block: dict
-            if save_block := e.get("save", {}):
-                if not isinstance(save_block, dict):
-                    raise exceptions.BadSchemaError(
-                        "save block for graphql_response must be a dict"
-                    )
-
-                for to_save in save_block:
-                    if to_save in expected["save"]:
-                        raise exceptions.BadSchemaError(
-                            f"save block for graphql_response cannot contain duplicate keys: {to_save}"
-                        )
-
-                expected["save"].update(save_block)
+            if (save_block := e.get("save")) is not None and not isinstance(
+                save_block, dict
+            ):
+                raise exceptions.BadSchemaError(
+                    "save block for graphql_response must be a dict"
+                )
 
         super().__init__(
             session,
@@ -235,9 +226,13 @@ class GraphQLResponse(CommonResponse):
             )
             self._maybe_run_validate_functions(response)
 
-            saved.update(self._common_verify_save(body, response))
             saved.update(
-                self.maybe_get_save_values_from_save_block("data", {"data": body})
+                self._common_verify_save(body, response, read_from=expected_resp)
+            )
+            saved.update(
+                self.maybe_get_save_values_from_save_block(
+                    "data", {"data": body}, outer_save_block=expected_resp
+                )
             )
 
         return saved
@@ -314,7 +309,11 @@ class GraphQLResponse(CommonResponse):
         self._maybe_run_validate_functions(response)
 
         saved = {}
-        saved.update(self._common_verify_save(body, response))
-        saved.update(self.maybe_get_save_values_from_save_block("data", {"data": body}))
+        saved.update(self._common_verify_save(body, response, read_from=expected_resp))
+        saved.update(
+            self.maybe_get_save_values_from_save_block(
+                "data", {"data": body}, outer_save_block=expected_resp
+            )
+        )
 
         return saved

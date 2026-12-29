@@ -264,7 +264,7 @@ class BaseResponse(metaclass=abc.ABCMeta):
 
         logger.debug("save from: %s", save_from)
 
-        read_save_from = outer_save_block or self.expected
+        read_save_from = self.expected if outer_save_block is None else outer_save_block
         logger.debug("save spec: %s", read_save_from.get("save"))
 
         try:
