@@ -426,6 +426,19 @@ class TestFormatKeys:
         with pytest.raises(exceptions.MissingFormatError):
             format_keys(to_format, {})
 
+    def test_format_missing_nested_format_spec_raises(self):
+        # The width variable is nested in the format spec, so it is only
+        # resolved by format_map; it must still surface as MissingFormatError
+        # rather than a raw KeyError.
+        with pytest.raises(exceptions.MissingFormatError):
+            format_keys({"a": "{b:{width}}"}, {"b": 5})
+
+    def test_format_missing_nested_format_spec_ignored(self):
+        formatted = format_keys(
+            "{b:{width}}", {"b": 5}, dangerously_ignore_string_format_errors=True
+        )
+        assert formatted == "{b:{width}}"
+
     def test_format_success(self):
         to_format = {"a": "{b}"}
 

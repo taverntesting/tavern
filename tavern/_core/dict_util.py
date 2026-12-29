@@ -75,7 +75,20 @@ def _check_and_format_values(to_format: str, box_vars: Box) -> str:
                     type(would_replace),
                 )
 
-    return to_format.format_map(box_vars)
+    try:
+        return to_format.format_map(box_vars)
+    except (KeyError, IndexError) as e:
+        # Variables nested in a format spec (e.g. "{x:{width}}") are only
+        # resolved by format_map, not by the field check above, so a missing
+        # one would otherwise leak a raw KeyError instead of the
+        # MissingFormatError callers handle (including the
+        # dangerously_ignore_string_format_errors path in format_keys).
+        missing = e.args[0] if e.args else to_format
+        logger.error(
+            "Failed to resolve string '%s' with variables '%s'", to_format, box_vars
+        )
+        logger.error("Key(s) not found in format: %s", missing)
+        raise exceptions.MissingFormatError(missing) from e
 
 
 def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
