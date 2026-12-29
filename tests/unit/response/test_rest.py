@@ -152,7 +152,18 @@ class TestSave:
         assert len(r.errors) == 1
         assert f"Wanted to save '{query}' from '{save_from}'" in r.errors[0]
 
-    @pytest.mark.parametrize("query", ("empty", "nested.empty", "list[1]"))
+    @pytest.mark.parametrize(
+        "query",
+        (
+            "empty",
+            "nested.empty",
+            "list[1]",
+            "missing || empty",
+            "[nested][?empty == `null`] | [0].empty",
+            "to_number(empty)",
+            "max(list[?@ > `1`])",
+        ),
+    )
     def test_save_null(self, query, example_response, includes):
         """A null is a value, not something missing from the response"""
         example_response["save"] = {"json": {"nothing": query}}
