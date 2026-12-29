@@ -385,3 +385,58 @@ class TestTinctureCleanup:
 
         assert closed == ["first"]
         assert t.needs_response == []
+
+    def test_close_closes_remaining_generators_on_error(self):
+        """A failing close() must not skip later generators or leak needs_response."""
+        closed = []
+
+        def bad_close(stage):
+            try:
+                yield
+            except GeneratorExit:
+                closed.append("first")
+                raise RuntimeError("close boom") from None
+
+        def good_close(stage):
+            try:
+                yield
+            except GeneratorExit:
+                closed.append("second")
+                raise
+
+        t = Tinctures([bad_close, good_close])
+        t.start_tinctures({})
+        with pytest.raises(RuntimeError, match="close boom"):
+            t.close()
+
+        assert closed == ["first", "second"]
+        assert t.needs_response == []
+
+    def test_start_tinctures_does_not_mask_original_error_on_close_failure(self):
+        """Cleanup failures must not replace the original exception during handling."""
+        closed = []
+
+        def bad_close(stage):
+            try:
+                yield
+            except GeneratorExit:
+                closed.append("first")
+                raise ValueError("cleanup boom") from None
+
+        def good_close(stage):
+            try:
+                yield
+            except GeneratorExit:
+                closed.append("second")
+                raise
+
+        def failing(stage):
+            raise RuntimeError("original boom")
+            yield  # pragma: no cover
+
+        t = Tinctures([bad_close, good_close, failing])
+        with pytest.raises(RuntimeError, match="original boom"):
+            t.start_tinctures({})
+
+        assert closed == ["first", "second"]
+        assert t.needs_response == []

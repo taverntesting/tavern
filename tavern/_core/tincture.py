@@ -2,6 +2,7 @@ import collections.abc
 import dataclasses
 import inspect
 import logging
+import sys
 from collections.abc import Generator
 from typing import TYPE_CHECKING, Any, cast
 
@@ -23,12 +24,25 @@ class Tinctures:
 
     def close(self) -> None:
         """Close any pending generator tinctures and clear the list."""
-        if self.needs_response:
+        if not self.needs_response:
+            return
+
+        pending = list(self.needs_response)
+        self.needs_response.clear()
+        has_active_exc = sys.exc_info()[1] is not None
+        first_exc: Exception | None = None
+
+        for n in pending:
             try:
-                for n in self.needs_response:
-                    n.close()
-            finally:
-                self.needs_response.clear()
+                n.close()
+            except Exception as exc:
+                if has_active_exc or first_exc is not None:
+                    logger.exception("Error closing tincture generator")
+                else:
+                    first_exc = exc
+
+        if first_exc is not None:
+            raise first_exc
 
     def start_tinctures(self, stage: collections.abc.Mapping) -> None:
         self.close()
