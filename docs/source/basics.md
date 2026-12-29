@@ -165,6 +165,9 @@ the `force_format_include` tag for how this can be used.
 an array was done like `thing.nested.0`. This will be deprecated in the
 1.0 release.
 
+If the query does not find anything in the response, the stage fails. A value which is in the response but
+is `null` is saved as `None`.
+
 It is also possible to save data using function calls, [explained below](#saving-data-from-a-response).
 
 For a more formal definition of the schema that the tests are validated against,

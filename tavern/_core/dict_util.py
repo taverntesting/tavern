@@ -238,6 +238,62 @@ def recurse_access_key(data: Union[list, Mapping], query: str) -> Any:
     return from_jmespath
 
 
+_NULL = object()
+
+
+def _mark_nulls(data: Any) -> Any:
+    """Copy data with every null replaced by a marker"""
+    if data is None:
+        return _NULL
+    elif isinstance(data, Mapping):
+        return {key: _mark_nulls(val) for key, val in data.items()}
+    elif isinstance(data, list):
+        return [_mark_nulls(val) for val in data]
+
+    return data
+
+
+def access_existing_key(data: Union[list, Mapping], query: str) -> Any:
+    """
+    Like recurse_access_key, but it is an error if there is nothing to find.
+
+    Example:
+
+        >>> access_existing_key({"a": {"b": None}}, "a.b") is None
+        True
+        >>> access_existing_key({"a": {"b": None}}, "a.c")
+        Traceback (most recent call last):
+        ...
+        tavern._core.exceptions.KeySearchNotFoundError: Nothing found for 'a.c'
+
+    Args:
+        data: Data to search in
+        query: Query to run
+
+    Raises:
+        JMESError: if there was an error parsing the query
+        KeySearchNotFoundError: if nothing was found
+
+    Returns:
+        Whatever was found by the search
+    """
+    found = recurse_access_key(data, query)
+
+    if found is None:
+        # jmespath also returns None if it finds a null, so search again with the
+        # nulls replaced by something else
+        try:
+            exists = jmespath.search(query, _mark_nulls(data)) is not None
+        except jmespath.exceptions.JMESPathError:
+            # A function in the query does not accept the marker, so there was a null
+            exists = True
+
+        if not exists:
+            raise exceptions.KeySearchNotFoundError(f"Nothing found for '{query}'")
+
+    return found
+
+
 def deep_dict_merge(initial_dct: dict, merge_dct: Mapping) -> dict:
     """Recursive dict merge. Instead of updating only top-level keys,
     dict_merge recurses down into dicts nested to an arbitrary depth
