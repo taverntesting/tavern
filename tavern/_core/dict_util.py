@@ -8,6 +8,7 @@ from typing import Any, Union
 
 import box
 import jmespath.exceptions
+import jmespath.visitor
 from box.box import Box
 
 from tavern._core import exceptions
@@ -238,19 +239,57 @@ def recurse_access_key(data: Union[list, Mapping], query: str) -> Any:
     return from_jmespath
 
 
-_NULL = object()
+_JMES_INTERPRETER = jmespath.visitor.TreeInterpreter()
 
 
-def _mark_nulls(data: Any) -> Any:
-    """Copy data with every null replaced by a marker"""
-    if data is None:
-        return _NULL
-    elif isinstance(data, Mapping):
-        return {key: _mark_nulls(val) for key, val in data.items()}
-    elif isinstance(data, list):
-        return [_mark_nulls(val) for val in data]
+def _search_step(node: Any, data: Any, found: bool = True) -> tuple[Any, bool]:
+    """Run one part of a parsed JMES query, and check if it found something
 
-    return data
+    jmespath returns None for a null as well as for something that does not exist.
+
+    Args:
+        node: Part of the parsed query
+        data: Data to search in, which is the result of the previous part
+        found: Whether the previous part found something
+
+    Returns:
+        tuple of the result, and whether it was found
+    """
+    result = _JMES_INTERPRETER.visit(node, data)
+    if result is not None:
+        return result, True
+
+    children = node["children"]
+
+    match node["type"]:
+        case "field":
+            found = isinstance(data, Mapping) and node["value"] in data
+        case "index":
+            found = isinstance(data, list) and (-len(data) <= node["value"] < len(data))
+        case "subexpression" | "index_expression" | "pipe":
+            for child in children:
+                data, found = _search_step(child, data, found)
+        case "projection" | "value_projection" | "filter_projection" | "flatten":
+            # There was no list or dict to go through
+            base, found = _search_step(children[0], data, found)
+            found = found and base is None
+        case "or_expression":
+            left, left_found = _search_step(children[0], data, found)
+            _, found = _search_step(children[1], data, found)
+            found = found or (left_found and left is None)
+        case "and_expression":
+            left, found = _search_step(children[0], data, found)
+            if left is not None:
+                _, found = _search_step(children[1], data, found)
+        case (
+            "current" | "identity" | "slice" | "multi_select_list" | "multi_select_dict"
+        ):
+            found = found and data is None
+        case _:
+            # The result of a function or a comparison, or a literal null
+            found = True
+
+    return None, found
 
 
 def access_existing_key(data: Union[list, Mapping], query: str) -> Any:
@@ -277,21 +316,14 @@ def access_existing_key(data: Union[list, Mapping], query: str) -> Any:
     Returns:
         Whatever was found by the search
     """
-    found = recurse_access_key(data, query)
+    result = recurse_access_key(data, query)
 
-    if found is None:
-        # jmespath also returns None if it finds a null, so search again with the
-        # nulls replaced by something else
-        try:
-            exists = jmespath.search(query, _mark_nulls(data)) is not None
-        except jmespath.exceptions.JMESPathError:
-            # A function in the query does not accept the marker, so there was a null
-            exists = True
-
-        if not exists:
+    if result is None:
+        _, found = _search_step(jmespath.compile(query).parsed, data)
+        if not found:
             raise exceptions.KeySearchNotFoundError(f"Nothing found for '{query}'")
 
-    return found
+    return result
 
 
 def deep_dict_merge(initial_dct: dict, merge_dct: Mapping) -> dict:
