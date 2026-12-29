@@ -449,3 +449,32 @@ class TestGraphQLSubscriptionResponse:
             GraphQLResponse(
                 Mock(spec=GraphQLClient), "test", expected, graphql_test_block_config
             )
+
+    def test_null_save_block_is_skipped(self, graphql_test_block_config):
+        expected = {
+            "graphql_responses": [
+                {
+                    "subscription": "SubWithNullSave",
+                    "data": {"user": {"id": 1}},
+                    "save": None,
+                },
+                {
+                    "data": {"updateUser": {"id": 2}},
+                    "save": None,
+                },
+            ]
+        }
+        sync_response = GraphQLResponseLike(
+            result=ExecutionResult(data={"updateUser": {"id": 2}})
+        )
+
+        with GraphQLClient() as client:
+            client._subscriptions["SubWithNullSave"] = self._subscription_generator(
+                {"user": {"id": 1}}
+            )
+            verifier = GraphQLResponse(
+                client, "test", expected, graphql_test_block_config
+            )
+            saved = verifier.verify(sync_response)
+
+        assert saved == {}

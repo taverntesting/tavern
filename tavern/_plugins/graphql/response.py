@@ -49,7 +49,9 @@ class GraphQLResponse(CommonResponse):
             )
 
         for e in expected.get("graphql_responses", []):
-            if (save_block := e.get("save")) is not None and not isinstance(
+            if "save" in e and e["save"] is None:
+                e["save"] = {}
+            elif (save_block := e.get("save")) is not None and not isinstance(
                 save_block, dict
             ):
                 raise exceptions.BadSchemaError(
