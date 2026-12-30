@@ -82,7 +82,8 @@ def validate_and_parse_option(key: str) -> StrictOption:
         re.X,
     )
 
-    match = regex.fullmatch(key)
+    # '- json: off' in yaml is a mapping rather than a string
+    match = regex.fullmatch(key) if isinstance(key, str) else None
 
     if not match:
         raise exceptions.InvalidConfigurationException(

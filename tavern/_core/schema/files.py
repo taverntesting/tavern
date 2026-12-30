@@ -103,17 +103,16 @@ def verify_pykwalify(to_verify, schema) -> None:
     here = os.path.dirname(os.path.abspath(__file__))
     extension_module_filename = os.path.join(here, "extensions.py")
 
-    verifier = core.Core(
-        source_data=to_verify,
-        schema_data=schema,
-        extensions=[extension_module_filename],
-    )
-
     try:
+        verifier = core.Core(
+            source_data=to_verify,
+            schema_data=schema,
+            extensions=[extension_module_filename],
+        )
         verifier.validate()
     except PyKwalifyException as e:
         logger.exception("Error validating %s", to_verify)
-        raise BadSchemaError() from e
+        raise BadSchemaError(str(e)) from e
 
 
 @contextlib.contextmanager

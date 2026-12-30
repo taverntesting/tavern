@@ -179,6 +179,10 @@ def verify_jsonschema(to_verify: Mapping, schema: Mapping) -> None:
 """
                 )
 
+        if not real_context:
+            # Only errors from 'oneOf' and 'anyOf' have any context
+            real_context.append(f"{e.message} (at {e.json_path})")
+
         logger.debug("original exception from jsonschema: %s", e)
 
         msg = "\n---\n" + "\n---\n".join([str(i) for i in real_context])
@@ -207,7 +211,9 @@ def verify_jsonschema(to_verify: Mapping, schema: Mapping) -> None:
         if data:
             if path.endswith("[]"):
                 if not isinstance(data, list):
-                    raise BadSchemaError
+                    raise BadSchemaError(
+                        f"Expected a list at '{path}', got {type(data)}"
+                    )
 
                 for element in data:
                     func(element, None, path)

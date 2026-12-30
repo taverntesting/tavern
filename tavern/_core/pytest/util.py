@@ -180,10 +180,6 @@ def _load_global_cfg(pytest_config: pytest.Config) -> TestConfig:
 
     Returns:
         variables/stages/etc from global config files
-
-    Raises:
-        exceptions.UnexpectedKeysError: Invalid settings in one or more config
-            files detected
     """
 
     # Load ini first
@@ -249,7 +245,7 @@ def _load_global_backends(pytest_config: pytest.Config) -> dict[str, Any]:
             key, value = split
             backends[key] = value
         else:
-            raise exceptions.BadSchemaError(
+            raise exceptions.InvalidConfigurationException(
                 f"extra backends must be in the form 'name' or 'name=value', got '{backend}'"
             )
 
@@ -290,7 +286,7 @@ def get_option_generic[T: Optional[Union[str, list, list[Path], list[str], bool]
                 use = default[:]
                 use.extend(ini)
             else:
-                raise ValueError(
+                raise exceptions.InvalidConfigurationException(
                     f"Expected list for {ini_flag} option, got {ini} of type {type(ini)}"
                 )
         else:
