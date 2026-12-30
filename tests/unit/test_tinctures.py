@@ -312,3 +312,25 @@ class TestGlobalTinctures:
 
         # Verify order: test, stage, global
         assert call_order == ["test_func", "stage_func", "global_func"]
+
+
+class TestTinctureCleanup:
+    def test_restart_without_end_closes_prior_generator(self):
+        """Calling start_tinctures again before end_tinctures closes prior generators."""
+        events = []
+
+        def gen_tincture(stage):
+            events.append(("start", stage["id"]))
+            try:
+                _expected, response = yield
+            except GeneratorExit:
+                events.append(("closed", stage["id"]))
+                raise
+            events.append(("end", stage["id"], response))
+
+        t = Tinctures([gen_tincture])
+        t.start_tinctures({"id": 1})
+        t.start_tinctures({"id": 2})
+        t.end_tinctures({}, "ok")
+
+        assert events == [("start", 1), ("closed", 1), ("start", 2), ("end", 2, "ok")]
