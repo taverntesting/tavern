@@ -94,7 +94,7 @@ class TestGraphQLRequest:
             request = GraphQLRequest(session, rspec, graphql_test_block_config)
 
             with pytest.raises(
-                exceptions.TavernException,
+                exceptions.GraphQLRequestException,
                 match="GraphQL request failed: Connection error",
             ):
                 request.run()
@@ -160,6 +160,24 @@ class TestGraphQLFileUploads:
         # Should return a dict mapping 'files' to a FileVar
         assert "files" in result
         assert isinstance(result["files"], FileVar)
+
+    def test_get_file_arguments_missing_file(self, graphql_test_block_config, tmp_path):
+        with pytest.raises(exceptions.IncludedFileNotFoundError, match="missing.txt"):
+            get_file_arguments(
+                {"files": str(tmp_path / "missing.txt")}, graphql_test_block_config
+            )
+
+    def test_get_file_arguments_duplicate_name(
+        self, graphql_test_block_config, tmp_path
+    ):
+        test_file = tmp_path / "test.txt"
+        test_file.write_text("test content")
+        file_arg = {"file_path": str(test_file), "form_field_name": "same"}
+
+        with pytest.raises(exceptions.BadSchemaError, match="same name 'same'"):
+            get_file_arguments(
+                {"file1": file_arg, "file2": file_arg}, graphql_test_block_config
+            )
 
     def test_get_file_arguments_empty_dict(self, graphql_test_block_config):
         """Test get_file_arguments with empty dict"""

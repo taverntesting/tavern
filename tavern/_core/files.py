@@ -166,6 +166,9 @@ def guess_filespec(
             pass directly to the requests 'files' argument, _not_ the raw encoding value.
         2. The form field name for the file
         3. The absolute path to the file
+
+    Raises:
+        exceptions.IncludedFileNotFoundError: If the file does not exist
     """
     if not mimetypes.inited:
         mimetypes.init()
@@ -175,11 +178,15 @@ def guess_filespec(
     resolved_file_path = format_keys(parsed.path, test_block_config.variables)
     filename = os.path.basename(resolved_file_path)
 
+    try:
+        file_obj = stack.enter_context(open(resolved_file_path, "rb"))
+    except FileNotFoundError as e:
+        raise exceptions.IncludedFileNotFoundError(
+            f"File to upload '{resolved_file_path}' was not found"
+        ) from e
+
     # a 2-tuple ('filename', fileobj)
-    file_spec = [
-        filename,
-        stack.enter_context(open(resolved_file_path, "rb")),
-    ]
+    file_spec = [filename, file_obj]
 
     # Try to guess as well, but don't override what the user specified
     guessed_content_type, guessed_encoding = mimetypes.guess_type(resolved_file_path)

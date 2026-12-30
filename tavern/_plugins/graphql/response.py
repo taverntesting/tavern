@@ -15,6 +15,8 @@ from tavern._plugins.graphql.client import (
 
 logger: logging.Logger = logging.getLogger(__name__)
 
+_default_timeout = 3.0
+
 
 class GraphQLResponse(CommonResponse):
     """GraphQL response verification for HTTP and WS"""
@@ -50,6 +52,11 @@ class GraphQLResponse(CommonResponse):
 
         expected["save"] = expected.get("save", {})
         for e in expected.get("graphql_responses", []):
+            if any("message" not in error for error in e.get("errors") or []):
+                raise exceptions.BadSchemaError(
+                    "every item in 'errors' for graphql_response must have a 'message'"
+                )
+
             save_block: dict
             if save_block := e.get("save", {}):
                 if not isinstance(save_block, dict):
@@ -130,13 +137,22 @@ class GraphQLResponse(CommonResponse):
         ]
         # Process subscription responses
         if sub_responses_list:
+            # Each response has its own timeout and they are waited for in order, so this is
+            # only reached if something else is stuck
+            timeout = 30.0 + sum(
+                resp.get("timeout", _default_timeout) for resp in sub_responses_list
+            )
             try:
                 to_save: dict = self.session._threaded_async_loop.run_coroutine(
                     self._handle_subscription_responses(sub_responses_list),
-                    timeout=30.0,
+                    timeout=timeout,
                 )
             except TimeoutError as e:
-                self._adderr(f"Timed out waiting for subscription responses: {e}")
+                self._adderr(
+                    "Timed out after %s seconds waiting for subscription responses",
+                    timeout,
+                    e=e,
+                )
             else:
                 saved.update(to_save)
 
@@ -178,7 +194,7 @@ class GraphQLResponse(CommonResponse):
                 response or None if error occurred
             """
             op_name = expected_resp["subscription"]
-            timeout: int | float = expected_resp.get("timeout", 3.0)
+            timeout: int | float = expected_resp.get("timeout", _default_timeout)
             try:
                 response = await self.session.get_next_message(op_name, timeout)
             except TimeoutError:

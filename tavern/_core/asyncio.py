@@ -64,6 +64,14 @@ class ThreadedAsyncLoop(threading.Thread):
 
         Returns:
             The result of the coroutine
+
+        Raises:
+            TimeoutError: If the coroutine did not finish in time, in which case it is
+                cancelled
         """
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
-        return future.result(timeout=timeout)
+        try:
+            return future.result(timeout=timeout)
+        except TimeoutError:
+            future.cancel()
+            raise

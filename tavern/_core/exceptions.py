@@ -85,6 +85,10 @@ class RestRequestException(TavernException):
     """Error making requests in RestRequest()"""
 
 
+class GraphQLRequestException(TavernException):
+    """Error making requests in GraphQLRequest()"""
+
+
 class GRPCRequestException(TavernException):
     """Error making requests in GRPCRequest()"""
 
@@ -183,9 +187,8 @@ class ConcurrentError(TavernException):
 
 
 class IncludedFileNotFoundError(TavernException, FileNotFoundError):
-    """A file referenced via file_body or include could not be found in the
-    include path (test file directory, current working directory, or
-    TAVERN_INCLUDE paths)"""
+    """A file to send in a request could not be found. A missing '!include' is a
+    BadSchemaError instead"""
 
 
 class UnexpectedExceptionError(TavernException):
