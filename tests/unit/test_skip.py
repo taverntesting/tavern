@@ -110,6 +110,15 @@ class TestSkipStage:
         with pytest.raises(exceptions.EvalError):
             _run_test(stage, test_block_config, run_mock)
 
+    @pytest.mark.parametrize("skip", ("1 / 0 == 1", "9 ** 9 ** 9 == 1"))
+    def test_error_running_simpleeval(self, stage, test_block_config, run_mock, skip):
+        """A valid expression can still fail when it is run"""
+
+        stage["skip"] = skip
+
+        with pytest.raises(exceptions.EvalError):
+            _run_test(stage, test_block_config, run_mock)
+
     def test_skip_non_bool_result(self, stage, test_block_config, run_mock):
         """Raise error when CEL returns non-boolean value"""
 

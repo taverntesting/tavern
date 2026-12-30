@@ -22,7 +22,8 @@ def eval_skip(content: str, test_block_config: TestConfig) -> bool:
         Result of simpleeval evaluation
 
     Raises:
-        exceptions.BadSchemaError: If simpleeval expression is invalid
+        exceptions.EvalError: If the expression could not be run, or did not evaluate to a
+            boolean
 
     """
 
@@ -35,11 +36,14 @@ def eval_skip(content: str, test_block_config: TestConfig) -> bool:
             formatted, names=test_block_config.variables, functions=functions
         )
     except simpleeval.NameNotDefined as e:
-        raise exceptions.EvalError("Undefined variable used in program") from e
-    except SyntaxError as e:
-        raise exceptions.EvalError("Error evaluating program") from e
-    except TypeError as e:
-        raise exceptions.EvalError("Error running program") from e
+        raise exceptions.EvalError(
+            f"Undefined variable used in 'skip' program '{formatted}': {e}"
+        ) from e
+    except Exception as e:
+        # The program is written by the user, so it can fail in any way (eg, dividing by 0)
+        raise exceptions.EvalError(
+            f"Error running 'skip' program '{formatted}': {e}"
+        ) from e
 
     if not isinstance(result, bool | type(None)):
         raise exceptions.EvalError(

@@ -281,6 +281,42 @@ class TestRetry:
 
         assert pmock.call_count == 1
 
+    @pytest.mark.parametrize("max_retries", ("{code}", "-1"))
+    def test_invalid_max_retries(self, fulltest, includes, max_retries):
+        stage = fulltest["stages"][0]
+        stage["max_retries"] = max_retries
+
+        with pytest.raises(exceptions.InvalidRetryException) as excinfo:
+            run_test("heif", fulltest, includes)
+
+        # Used to say which stage the error came from
+        assert excinfo.value.stage == stage
+
+    def test_does_not_retry_mistake_in_stage(self, fulltest, includes):
+        """A missing variable will still be missing the next time"""
+        stage = fulltest["stages"][0]
+        stage["max_retries"] = 3
+        stage["request"]["url"] = "{missing}"
+
+        with patch(
+            "tavern._core.run._TestRunner.wrapped_run_stage",
+            side_effect=exceptions.MissingFormatError("missing"),
+        ) as run_mock:
+            with pytest.raises(exceptions.MissingFormatError):
+                run_test("heif", fulltest, includes)
+
+        assert run_mock.call_count == 1
+
+    def test_last_failure_in_message(self, fulltest, includes):
+        fulltest["stages"][0]["max_retries"] = 1
+
+        with patch(
+            "tavern._plugins.rest.request.requests.Session.request",
+            side_effect=requests.exceptions.ConnectionError("was refused"),
+        ):
+            with pytest.raises(exceptions.TestFailError, match="was refused"):
+                run_test("heif", fulltest, includes)
+
 
 class TestDelay:
     def test_sleep_before(self, fulltest, mockargs, includes):

@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tavern._core import exceptions
 from tavern._core.pytest.config import TavernInternalConfig, TestConfig
 from tavern._core.strict_util import StrictLevel
 from tavern._core.tincture import Tinctures, get_stage_tinctures
@@ -59,6 +60,15 @@ def test_empty():
 
     t.start_tinctures({})
     t.end_tinctures({}, None)
+
+
+def test_returns_without_yielding():
+    def never_yields(stage):
+        if stage:
+            yield
+
+    with pytest.raises(exceptions.TinctureError):
+        Tinctures([never_yields]).start_tinctures({})
 
 
 @pytest.mark.parametrize(
