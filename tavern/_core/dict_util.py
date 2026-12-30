@@ -25,6 +25,40 @@ from .strict_util import StrictSetting, StrictSettingKinds, extract_strict_setti
 logger: logging.Logger = logging.getLogger(__name__)
 
 
+def _get_format_value(
+    formatter: string.Formatter, to_format: str, field_name: str, box_vars: Box
+) -> Any:
+    """Get the value that a format placeholder refers to
+
+    Args:
+        formatter: Formatter to look up the field with
+        to_format: Whole string that the placeholder is in, for error messages
+        field_name: Name from the placeholder, eg 'a.b[0]'
+        box_vars: Box object containing variables for formatting
+
+    Raises:
+        BadSchemaError: If the name of the variable has invalid syntax
+        MissingFormatError: If the variable is not in box_vars
+
+    Returns:
+        Value of the variable
+    """
+    try:
+        return formatter.get_field(field_name, [], box_vars)[0]
+    except ValueError as e:
+        raise exceptions.BadSchemaError(
+            f"Format string '{to_format}' contains invalid syntax: {e}"
+        ) from e
+    except (KeyError, IndexError, AttributeError, TypeError) as e:
+        logger.error(
+            "Failed to resolve string '%s' with variables '%s'", to_format, box_vars
+        )
+        logger.error("Key(s) not found in format: %s", field_name)
+        raise exceptions.MissingFormatError(
+            field_name or f"Format variable has no name in '{to_format}'"
+        ) from e
+
+
 def _check_and_format_values(to_format: str, box_vars: Box) -> str:
     """Checks and formats a string with the given variables.
 
@@ -37,8 +71,10 @@ def _check_and_format_values(to_format: str, box_vars: Box) -> str:
         box_vars: Box object containing variables for formatting
 
     Raises:
+        BadSchemaError: If the string has invalid syntax, or a value can not be
+            formatted using the given format spec
         MissingFormatError: If a required format variable is not found in
-            box_vars (and dangerously_ignore_string_format_errors is False)
+            box_vars
 
     Returns:
         Formatted string with variables replaced by their values
@@ -56,26 +92,18 @@ def _check_and_format_values(to_format: str, box_vars: Box) -> str:
         if field_name is None:
             continue
 
-        try:
-            would_replace = formatter.get_field(field_name, [], box_vars)[0]
-        except KeyError as e:
-            logger.error(
-                "Failed to resolve string '%s' with variables '%s'", to_format, box_vars
+        would_replace = _get_format_value(formatter, to_format, field_name, box_vars)
+        if not isinstance(would_replace, str | int | float):
+            logger.warning(
+                "Formatting '%s' will result in it being coerced to a string (it is a %s)",
+                field_name,
+                type(would_replace),
             )
-            logger.error("Key(s) not found in format: %s", field_name)
-            raise exceptions.MissingFormatError(field_name) from e
-        except IndexError as e:
-            logger.error("Empty format values are invalid")
-            raise exceptions.MissingFormatError(field_name) from e
-        else:
-            if not isinstance(would_replace, str | int | float):
-                logger.warning(
-                    "Formatting '%s' will result in it being coerced to a string (it is a %s)",
-                    field_name,
-                    type(would_replace),
-                )
 
-    return to_format.format_map(box_vars)
+    try:
+        return to_format.format_map(box_vars)
+    except (ValueError, TypeError) as e:
+        raise exceptions.BadSchemaError(f"Unable to format '{to_format}': {e}") from e
 
 
 def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
@@ -92,9 +120,10 @@ def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
     Raises:
         InvalidFormattedJsonError: If the format string doesn't meet the
             requirements for inclusion (e.g., has multiple format values)
+        MissingFormatError: If the variable is not in box_vars
 
     Returns:
-        The retrieved value after applying any conversion, or None if not found
+        The retrieved value after applying any conversion
     """
     formatter = string.Formatter()
     try:
@@ -129,12 +158,17 @@ def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
             "Conversion specifier '%s' will be ignored for %s", format_spec, to_format
         )
 
-    would_replace = formatter.get_field(field_name, [], box_vars)[0]
+    would_replace = _get_format_value(formatter, to_format, field_name, box_vars)
 
     if conversion is None:
         return would_replace
 
-    return formatter.convert_field(would_replace, conversion)
+    try:
+        return formatter.convert_field(would_replace, conversion)
+    except ValueError as e:
+        raise exceptions.InvalidFormattedJsonError(
+            f"Invalid conversion in '{to_format}' for {yaml_tag}: {e}"
+        ) from e
 
 
 def format_keys[T: (str, dict, list, tuple)](
@@ -156,6 +190,8 @@ def format_keys[T: (str, dict, list, tuple)](
             in broken output, only use for debugging purposes.
 
     Raises:
+        BadSchemaError: if a string could not be formatted, or a formatted value could
+            not be converted to the type that was asked for
         MissingFormatError: if a format variable was not found in variables
 
     Returns:
@@ -201,7 +237,12 @@ def format_keys[T: (str, dict, list, tuple)](
             )
         else:
             value = format_keys_(val.value, box_vars)
-            return val.constructor(value)
+            try:
+                return val.constructor(value)
+            except (ValueError, TypeError) as e:
+                raise exceptions.BadSchemaError(
+                    f"Unable to convert '{value}' with {val.yaml_tag}: {e}"
+                ) from e
     else:
         logger.debug("Not formatting something of type '%s'", type(val))
 
