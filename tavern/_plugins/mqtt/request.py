@@ -29,7 +29,12 @@ def get_publish_args(rspec: dict, test_block_config: TestConfig) -> dict:
 
         update_from_ext(fspec, ["json"])
 
-        fspec["payload"] = json.dumps(fspec.pop("json"))
+        try:
+            fspec["payload"] = json.dumps(fspec.pop("json"))
+        except (TypeError, ValueError) as e:
+            raise exceptions.BadSchemaError(
+                f"Unable to convert 'json' in MQTT request to json: {e}"
+            ) from e
 
     return fspec
 
@@ -69,9 +74,9 @@ class MQTTRequest(BaseRequest):
 
         try:
             return self._prepared()
-        except ValueError as e:
+        except (ValueError, TypeError) as e:
             logger.exception("Error publishing")
-            raise exceptions.MQTTRequestException from e
+            raise exceptions.MQTTRequestException(f"Error publishing: {e}") from e
 
     @property
     def request_vars(self) -> Box:

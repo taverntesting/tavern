@@ -72,11 +72,12 @@ def _handle_tls_args(
     if not tls_args:
         return None
 
-    if "enable" in tls_args and not tls_args["enable"]:
+    # This is not an argument to tls_set, so it has to be removed
+    if not tls_args.pop("enable", True):
         # if enable=false, return immediately
         return None
 
-    _check_and_update_common_tls_args(tls_args, ["certfile", "keyfile"])
+    _check_and_update_common_tls_args(tls_args, ["certfile", "keyfile", "ca_certs"])
 
     return tls_args
 
@@ -89,7 +90,7 @@ def _handle_ssl_context_args(
         return None
 
     _check_and_update_common_tls_args(
-        ssl_context_args, ["certfile", "keyfile", "cafile"]
+        ssl_context_args, ["certfile", "keyfile", "ca_certs"]
     )
 
     return ssl_context_args
@@ -110,20 +111,60 @@ def _check_and_update_common_tls_args(
             "If specifying a TLS keyfile, a certfile also needs to be specified"
         )
 
-    if "cert_reqs" in tls_args:
-        tls_args["cert_reqs"] = getattr(ssl, tls_args["cert_reqs"])
+    for key in ["cert_reqs", "tls_version"]:
+        if key not in tls_args:
+            logger.debug("No %s specified in TLS arguments", key)
+            continue
 
-    try:
-        tls_args["tls_version"] = getattr(ssl, tls_args["tls_version"])
-    except AttributeError as e:
-        raise exceptions.MQTTTLSError(
-            "Error getting TLS version from "
-            "ssl module - ssl module had no attribute '{}'. Check the "
-            "documentation for the version of python you're using to see "
-            "if this a valid option.".format(tls_args["tls_version"])
-        ) from e
-    except KeyError:
-        logger.debug("No tls_version specified in TLS arguments")
+        try:
+            tls_args[key] = getattr(ssl, tls_args[key])
+        except AttributeError as e:
+            raise exceptions.MQTTTLSError(
+                f"Error getting {key} from "
+                f"ssl module - ssl module had no attribute '{tls_args[key]}'. Check the "
+                "documentation for the version of python you're using to see "
+                "if this a valid option."
+            ) from e
+
+
+def _make_ssl_context(ssl_context_args: Mapping) -> ssl.SSLContext:
+    """Create an SSLContext from the 'ssl_context' block"""
+    if "tls_version" in ssl_context_args:
+        # User explicitly specified tls_version, use it
+        context = ssl.SSLContext(ssl_context_args["tls_version"])
+    else:
+        # Use create_default_context which handles protocol selection
+        context = ssl.create_default_context()
+
+    certfile = ssl_context_args.get("certfile")
+    keyfile = ssl_context_args.get("keyfile")
+    password = ssl_context_args.get("password")
+
+    # Configure context
+    if certfile is not None:
+        context.load_cert_chain(certfile, keyfile, password)
+
+    cert_reqs = ssl_context_args.get("cert_reqs")
+    if cert_reqs == ssl.CERT_NONE and hasattr(context, "check_hostname"):
+        context.check_hostname = False
+
+    context.verify_mode = ssl.CERT_REQUIRED if cert_reqs is None else cert_reqs
+
+    ca_certs = ssl_context_args.get("ca_certs")
+    if ca_certs is not None:
+        context.load_verify_locations(ca_certs)
+    else:
+        context.load_default_certs()
+
+    ciphers = ssl_context_args.get("ciphers")
+    if ciphers is not None:
+        context.set_ciphers(ciphers)
+
+    alpn_protocols = ssl_context_args.get("alpn_protocols")
+    if alpn_protocols is not None:
+        context.set_alpn_protocols(alpn_protocols)
+
+    return context
 
 
 class MQTTClient:
@@ -167,14 +208,19 @@ class MQTTClient:
 
         MQTTTLSArgs.validate_keys(file_tls_args)
         self._tls_args = _handle_tls_args(file_tls_args)
-        logger.debug("TLS is %s", "enabled" if self._tls_args else "disabled")
+        logger.debug(
+            "TLS is %s", "enabled" if self._tls_args is not None else "disabled"
+        )
 
         # If there is any SSL kwarg, enable tls through the SSL context
         MQTTSSLContextArgs.validate_keys(file_ssl_context_args)
         self._ssl_context_args = _handle_ssl_context_args(file_ssl_context_args)
 
         logger.debug("Paho client args: %s", self._client_args)
-        self._client = paho.Client(**self._client_args)
+        try:
+            self._client = paho.Client(**self._client_args)
+        except ValueError as e:
+            raise exceptions.MQTTError(f"Invalid 'client' block for mqtt: {e}") from e
         self._client.enable_logger()
 
         if self._auth_args:
@@ -188,61 +234,24 @@ class MQTTClient:
         self._client.on_socket_open = self._on_socket_open
         self._client.on_socket_close = self._on_socket_close
 
-        if self._tls_args:
+        if self._tls_args is not None:
             try:
                 self._client.tls_set(**self._tls_args)
-            except ValueError as e:
-                # tls_set only raises ValueErrors directly
-                raise exceptions.MQTTTLSError("Unexpected error enabling TLS") from e
-            except ssl.SSLError as e:
-                # incorrect cipher, etc.
-                raise exceptions.MQTTTLSError(
-                    "Unexpected SSL error enabling TLS"
-                ) from e
+            except (OSError, ValueError) as e:
+                # incorrect cipher, invalid certificate, etc. SSLError is an OSError
+                raise exceptions.MQTTTLSError(f"Error enabling TLS: {e}") from e
 
         if self._ssl_context_args:
-            # Create SSLContext object
-            tls_version = self._ssl_context_args.get("tls_version")
-            user_specified_tls_version = "tls_version" in self._ssl_context_args
-
-            if user_specified_tls_version:
-                # User explicitly specified tls_version, use it
-                context = ssl.SSLContext(tls_version)  # ty: ignore[deprecated]
-            else:
-                # Use create_default_context which handles protocol selection
-                context = ssl.create_default_context()
-
-            certfile = self._ssl_context_args.get("certfile")
-            keyfile = self._ssl_context_args.get("keyfile")
-            password = self._ssl_context_args.get("password")
-
-            # Configure context
-            if certfile is not None:
-                context.load_cert_chain(certfile, keyfile, password)
-
-            cert_reqs = self._ssl_context_args.get("cert_reqs")
-            if cert_reqs == ssl.CERT_NONE and hasattr(context, "check_hostname"):
-                context.check_hostname = False
-
-            context.verify_mode = ssl.CERT_REQUIRED if cert_reqs is None else cert_reqs
-
-            ca_certs = self._ssl_context_args.get("ca_certs")
-            if ca_certs is not None:
-                context.load_verify_locations(ca_certs)
-            else:
-                context.load_default_certs()
-
-            ciphers = self._ssl_context_args.get("ciphers")
-            if ciphers is not None:
-                context.set_ciphers(ciphers)
-
-            alpn_protocols = self._ssl_context_args.get("alpn_protocols")
-            if alpn_protocols is not None:
-                context.set_alpn_protocols(alpn_protocols)
+            try:
+                context = _make_ssl_context(self._ssl_context_args)
+            except (OSError, ValueError) as e:
+                raise exceptions.MQTTTLSError(
+                    f"Error creating SSL context from 'ssl_context' block: {e}"
+                ) from e
 
             self._client.tls_set_context(context)
 
-            if cert_reqs != ssl.CERT_NONE:
+            if self._ssl_context_args.get("cert_reqs") != ssl.CERT_NONE:
                 # Default to secure, sets context.check_hostname attribute
                 # if available
                 self._client.tls_insecure_set(False)
@@ -262,6 +271,8 @@ class MQTTClient:
         self._userdata = {
             "_subscription_mappings": self._subscription_mappings,
             "_subscribed": self._subscribed,
+            # Set to the reason given by the broker once it has replied
+            "_connect_result": "no response from broker",
         }
         self._client.user_data_set(self._userdata)
 
@@ -283,14 +294,16 @@ class MQTTClient:
                     userdata["_subscribed"][sub_id].queue.put(message, timeout=1)
                     break
             else:
-                raise exceptions.MQTTTopicException(
-                    f"Message received on unregistered topic: {message.topic}"
+                # This runs in paho's network thread, which an exception would stop
+                logger.error(
+                    "Message received on unregistered topic: %s", message.topic
                 )
         except Full:
             logger.exception("message queue full")
 
     @staticmethod
     def _on_connect(client, userdata, flags, rc: int) -> None:
+        userdata["_connect_result"] = paho.connack_string(rc)
         logger.debug(
             "Client '%s' connected to the broker with result code '%s'",
             client._client_id.decode(),
@@ -381,9 +394,13 @@ class MQTTClient:
         try:
             msg.wait_for_publish(self._connect_timeout * 2)
         except (RuntimeError, ValueError) as e:
-            raise exceptions.MQTTError("could not publish message") from e
+            raise exceptions.MQTTError(f"could not publish message: {e}") from e
 
         if not msg.is_published():
+            if msg.rc == paho.MQTT_ERR_SUCCESS:
+                raise exceptions.MQTTError(
+                    f"timed out after {self._connect_timeout * 2} seconds waiting for message to be published"
+                )
             raise exceptions.MQTTError(
                 "err {:s}: {:s}".format(
                     _err_vals.get(msg.rc, "unknown"), paho.error_string(msg.rc)
@@ -437,7 +454,10 @@ class MQTTClient:
         """
         logger.debug("Subscribing to topic '%s'", topic)
 
-        (status, mid) = self._client.subscribe(topic, *args, **kwargs)
+        try:
+            (status, mid) = self._client.subscribe(topic, *args, **kwargs)
+        except ValueError as e:
+            raise exceptions.MQTTError(f"Error subscribing to '{topic}': {e}") from e
 
         if status == 0:
             with self._subscribe_lock:
@@ -471,7 +491,10 @@ class MQTTClient:
     def __enter__(self) -> "MQTTClient":
         logger.debug("Connecting to %s", self._connect_args)
 
-        self._client.connect_async(**self._connect_args)
+        try:
+            self._client.connect_async(**self._connect_args)
+        except ValueError as e:
+            raise exceptions.MQTTError(f"Invalid 'connect' block for mqtt: {e}") from e
         self._client.loop_start()
 
         elapsed = 0.0
@@ -493,7 +516,7 @@ class MQTTClient:
             "Could not connect to broker after %s seconds", self._connect_timeout
         )
         raise exceptions.MQTTError(
-            f"Could not connect to broker after {self._connect_timeout} seconds"
+            f"Could not connect to broker after {self._connect_timeout} seconds: {self._userdata['_connect_result']}"
         )
 
     def __exit__(self, *args) -> None:
