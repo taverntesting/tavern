@@ -71,9 +71,12 @@ class GRPCRequest(BaseRequest):
             return WrappedFuture(
                 response=self._prepared(), service_name=self._service_name
             )
-        except ValueError as e:
+        except (ValueError, TypeError) as e:
+            # eg, metadata values which are not strings
             logger.exception("Error executing request")
-            raise exceptions.GRPCRequestException from e
+            raise exceptions.GRPCRequestException(
+                f"Error executing request: {e}"
+            ) from e
 
     @property
     def request_vars(self) -> Box:

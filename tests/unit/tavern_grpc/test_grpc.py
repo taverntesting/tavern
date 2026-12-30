@@ -18,6 +18,7 @@ from pytest import MarkGenerator
 
 from tavern._core import exceptions
 from tavern._core.loader import _RegexSearchSentinel
+from tavern._core.plugins import get_expected, get_verifiers
 from tavern._core.pytest.config import TestConfig
 from tavern._plugins.grpc.client import GRPCClient
 from tavern._plugins.grpc.request import GRPCRequest, WrappedFuture
@@ -255,6 +256,54 @@ def test_grpc_string_details_is_error_message(
         else:
             with pytest.raises(exceptions.TestFailError, match="number too small!"):
                 resp.verify(future)
+
+
+@pytest.mark.parametrize("request_id, is_ok", ((2, True), (10000, False)))
+def test_empty_response_block_expects_ok(
+    grpc_client: GRPCClient, includes: TestConfig, request_id: int, is_ok: bool
+):
+    """'grpc_response: {}' still checks the status of the response"""
+    spec = GRPCRequestSpec(
+        test_name="Empty response block",
+        method="SimpleTest",
+        req=test_services_pb2.DummyRequest(request_id=request_id),
+    )
+    stage = {"name": "test", "grpc_response": {}}
+    sessions = {"grpc": grpc_client}
+
+    expected = get_expected(stage, includes, sessions)
+    (verifier,) = get_verifiers(stage, includes, sessions, expected)["grpc"]
+
+    future = _run(grpc_client, includes, spec)
+
+    if is_ok:
+        verifier.verify(future)
+    else:
+        with pytest.raises(exceptions.TestFailError, match="FAILED_PRECONDITION"):
+            verifier.verify(future)
+
+
+def test_unknown_expected_status():
+    with pytest.raises(exceptions.BadSchemaError, match="unknown status code"):
+        _to_grpc_name("NOT_A_STATUS")
+
+
+@pytest.mark.parametrize("separator", ("/", "."))
+def test_get_method_types(grpc_client: GRPCClient, separator: str):
+    request_type, response_type = grpc_client.get_method_types(
+        f"tavern.tests.v1.DummyService{separator}SimpleTest"
+    )
+
+    assert request_type is test_services_pb2.DummyRequest
+    assert response_type is test_services_pb2.DummyResponse
+
+
+def test_error_importing_proto_module(service: int):
+    with pytest.raises(exceptions.GRPCServiceException, match="not_a_module"):
+        GRPCClient(
+            connect={"host": "localhost", "port": service, "secure": False},
+            proto={"module": "not_a_module"},
+        )
 
 
 def pytest_generate_tests(metafunc: MarkGenerator):

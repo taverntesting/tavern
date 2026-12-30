@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Optional, Union
 
 import grpc
 from google.protobuf import json_format
+from google.protobuf.message import DecodeError
 
 # Imported for the side effect of registering the standard google.rpc error details (BadRequest,
 # ErrorInfo, etc.) in the descriptor pool, so they can be unpacked from a response
@@ -37,8 +38,7 @@ def _to_grpc_name(status: GRPCCode) -> Union[str, list[str]]:
     if status_name := to_grpc_status(status):
         return status_name.upper()
 
-    # This should have been verified before this
-    raise exceptions.GRPCServiceException(f"unknown status code '{status}'")
+    raise exceptions.BadSchemaError(f"unknown status code '{status}'")
 
 
 class GRPCResponse(BaseResponse):
@@ -124,6 +124,13 @@ class GRPCResponse(BaseResponse):
 
         try:
             status = rpc_status.from_call(grpc_response)
+        except DecodeError as e:
+            self._adderr(
+                "unable to decode the google.rpc.Status in the 'grpc-status-details-bin' trailing metadata: %s",
+                e,
+                e=e,
+            )
+            return
         except ValueError as e:
             self._adderr(
                 "the google.rpc.Status in the 'grpc-status-details-bin' trailing metadata does not match the status of the response, so the error details cannot be trusted: %s",
