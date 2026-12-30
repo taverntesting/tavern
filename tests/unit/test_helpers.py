@@ -83,6 +83,12 @@ class TestRegex:
         with pytest.raises(exceptions.RegexAccessError):
             validate_regex(response, "(?P<greeting>hola)", header="test_header")
 
+    def test_regex_missing_header(self):
+        response = FakeResponse("abchelloabc")
+
+        with pytest.raises(exceptions.RegexAccessError, match="No 'missing' header"):
+            validate_regex(response, "(?P<greeting>hello)", header="missing")
+
     @pytest.mark.parametrize(
         "match",
         (
@@ -274,6 +280,21 @@ class TestContent:
         comparisons = [{"jmespath": "a_bool", "operator": "eq", "expected": False}]
         with pytest.raises(exceptions.JMESError):
             validate_content(nested_response, comparisons)
+
+    @pytest.mark.parametrize(
+        "path, operator", (("missing", "lt"), ("a_string", "lt"), ("top[", "eq"))
+    )
+    def test_comparison_not_possible(self, nested_response, path, operator):
+        comparisons = [{"jmespath": path, "operator": operator, "expected": 1}]
+        with pytest.raises(exceptions.JMESError):
+            validate_content(nested_response, comparisons)
+
+    @pytest.mark.parametrize("missing", ("jmespath", "operator", "expected"))
+    def test_missing_comparison_key(self, nested_response, missing):
+        comparison = {"jmespath": "a_bool", "operator": "eq", "expected": True}
+        del comparison[missing]
+        with pytest.raises(exceptions.BadSchemaError, match=missing):
+            validate_content(nested_response, [comparison])
 
 
 class TestPykwalifyExtension:

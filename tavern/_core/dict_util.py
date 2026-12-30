@@ -224,7 +224,7 @@ def recurse_access_key(data: Union[list, Mapping], query: str) -> Any:
         query: Query to run
 
     Raises:
-        JMESError: if there was an error parsing the query
+        JMESError: if there was an error parsing or running the query
 
     Returns:
         Whatever was found by the search
@@ -232,8 +232,8 @@ def recurse_access_key(data: Union[list, Mapping], query: str) -> Any:
 
     try:
         from_jmespath = jmespath.search(query, data)
-    except jmespath.exceptions.ParseError as e:
-        raise exceptions.JMESError("Invalid JMES query") from e
+    except jmespath.exceptions.JMESPathError as e:
+        raise exceptions.JMESError(f"Invalid JMES query '{query}': {e}") from e
 
     return from_jmespath
 
@@ -609,7 +609,7 @@ def check_keys_match_recursive[Checked: (dict, Collection, str)](
             else:
                 if len(expected_val) != len(actual_val):
                     raise exceptions.KeyMismatchError(
-                        f"Length of returned list was different than expected - expected {len(expected_val)} items from got {len(actual_val)} ({full_err()}"
+                        f"Length of returned list was different than expected - expected {len(expected_val)} items but got {len(actual_val)} ({full_err()})"
                     ) from e
 
                 for i, (e_val, a_val) in enumerate(zip(expected_val, actual_val)):
