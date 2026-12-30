@@ -506,6 +506,15 @@ class TestLoadCfg:
             finally:
                 os.remove(wrapped_tmp.name)
 
+    @pytest.mark.parametrize("content", ("a: *missing", "a: [b", "a: !missing b"))
+    def test_load_invalid_yaml(self, tmp_path, content):
+        """Only having multiple documents is an UnexpectedDocumentsError"""
+        filename = tmp_path / "cfg.yaml"
+        filename.write_text(content, encoding="utf-8")
+
+        with pytest.raises(exceptions.BadSchemaError, match="Error loading"):
+            load_single_document_yaml(filename)
+
     @pytest.mark.parametrize("value", ("b", "三木"))
     def test_load_utf8(self, value):
         """if yaml has utf8 char , may load error"""

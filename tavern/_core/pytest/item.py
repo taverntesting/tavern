@@ -5,7 +5,6 @@ from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from typing import Any
 
 import pytest
-import yaml.parser
 from _pytest._code.code import ExceptionInfo, TerminalRepr
 from _pytest.fixtures import FixtureDef
 
@@ -19,7 +18,6 @@ from _pytest.scope import Scope
 from pytest import Mark, MarkDecorator
 
 from tavern._core import exceptions
-from tavern._core.loader import error_on_empty_scalar
 from tavern._core.plugins import load_plugins
 from tavern._core.pytest import call_hook
 from tavern._core.pytest.error import ReprdError
@@ -83,9 +81,6 @@ class YamlItem(pytest.Item):
         parametrize_vars: values this test was parametrized with, if any
     """
 
-    # See https://github.com/taverntesting/tavern/issues/825
-    _patched_yaml = False
-
     global_cfg: TestConfig
     parametrize_vars: Mapping[str, Any] = {}
 
@@ -98,11 +93,6 @@ class YamlItem(pytest.Item):
         super().__init__(name, parent, **kwargs)
         self.path = path
         self.spec = spec
-
-        if not YamlItem._patched_yaml:
-            yaml.parser.Parser.process_empty_scalar = error_on_empty_scalar
-
-            YamlItem._patched_yaml = True
 
     @classmethod
     def yamlitem_from_parent(cls, name, parent: Node, spec, path: pathlib.Path):
@@ -152,7 +142,8 @@ class YamlItem(pytest.Item):
                 name = stage["name"]
             elif "id" in stage:
                 name = stage["id"]
-            stages.append(f"{i + 1:d}: {name:s}")
+            # Not checked against the schema yet, so the name might not be a string
+            stages.append(f"{i + 1:d}: {name}")
 
         # This needs to be a function or skipif breaks
         def fakefun():

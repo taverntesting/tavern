@@ -151,6 +151,34 @@ class TestGenerateFiles:
                 )
 
 
+class TestInvalidFiles:
+    @pytest.mark.parametrize(
+        "content, match",
+        (
+            ("test_name:\nstages: []", r"yaml:1 .*cannot define an empty value"),
+            ("test_name: a\n---\nstages:\n", r"yaml:3 .*cannot define an empty value"),
+            ("test_name: a\n\tstages: []", "Error loading"),
+            ("test_name: [a", "Error loading"),
+            ("test_name: *missing", "Error loading"),
+            ("test_name: !missing a", "Error loading"),
+            ("test_name: !re_match '('", "Invalid regex"),
+            ("test_name: !approx abc", "Could not coerce 'abc'"),
+            ("- test_name: a", "should be a mapping"),
+        ),
+    )
+    def test_raises_bad_schema(self, tmp_path, content, match):
+        """Any mistake in a file is a BadSchemaError which says what was wrong"""
+        filename = tmp_path / "test.yaml"
+        filename.write_text(content, encoding="utf-8")
+
+        with pytest.raises(exceptions.BadSchemaError, match=match):
+            list(
+                YamlFile.collect(
+                    Opener(path=filename, _generate_items=lambda spec: iter(()))
+                )
+            )
+
+
 class TestGetIncludeDirs:
     def test_default_dirs_no_test_file(self, monkeypatch):
         monkeypatch.delenv("TAVERN_INCLUDE", raising=False)
