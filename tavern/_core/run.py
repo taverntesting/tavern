@@ -69,7 +69,7 @@ def _run_with_starlark_control_flow(
             os.fspath(in_file), test_spec["control_flow"], dialect=get_dialect()
         )
     except starlark.StarlarkError as e:
-        raise exceptions.BadSchemaError("Failed to parse starlark script") from e
+        raise exceptions.BadSchemaError(f"Failed to parse starlark script: {e}") from e
 
     test_block_config = global_cfg.copy()
     test_block_config.variables["tavern"] = get_tavern_box()["tavern"]

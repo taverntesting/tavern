@@ -240,12 +240,14 @@ def my_func():
         basic_runner.load_and_run(script)
 
     def test_load_and_run_invalid_script_raises(self, basic_runner):
-        """Test that an invalid Starlark script raises ValueError."""
+        """Test that an invalid Starlark script raises BadSchemaError."""
         script = """
 def broken_func(
     # Missing closing parenthesis
 """
-        with pytest.raises(ValueError, match="Failed to parse starlark script"):
+        with pytest.raises(
+            exceptions.BadSchemaError, match="Failed to parse starlark script: .+"
+        ):
             basic_runner.load_and_run(script)
 
     def test_log_function_executes(

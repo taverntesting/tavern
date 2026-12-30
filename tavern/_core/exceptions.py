@@ -194,7 +194,7 @@ class UnexpectedExceptionError(TavernException):
 
 
 class StarlarkError(TavernException):
-    """Exception when running a starlark stage, should only ever wrap another TavernException."""
+    """Error running a starlark 'control_flow' script"""
 
 
 class StarlarkConversionError(TavernException):
