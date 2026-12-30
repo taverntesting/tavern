@@ -6,13 +6,14 @@ import sys
 from collections.abc import Generator, Mapping
 from concurrent import futures
 from typing import Any
+from unittest.mock import patch
 
 import grpc
 import pytest
 from google.protobuf import any_pb2, json_format
 from google.protobuf.empty_pb2 import Empty
 from google.rpc import code_pb2, error_details_pb2, status_pb2
-from grpc_reflection.v1alpha import reflection
+from grpc_reflection.v1alpha import reflection, reflection_pb2
 from grpc_status import rpc_status
 from pytest import MarkGenerator
 
@@ -304,6 +305,43 @@ def test_error_importing_proto_module(service: int):
             connect={"host": "localhost", "port": service, "secure": False},
             proto={"module": "not_a_module"},
         )
+
+
+@pytest.fixture()
+def reflection_client(service: int) -> Generator[GRPCClient, Any, None]:
+    with GRPCClient(
+        connect={"host": "localhost", "port": service, "secure": False},
+        attempt_reflection=True,
+    ) as client:
+        yield client
+
+
+def test_reflection_service_not_found(reflection_client: GRPCClient):
+    """The error names the method which was called"""
+    with pytest.raises(
+        exceptions.GRPCServiceException,
+        match=r"Service not\.a\.Service/Method was not found on host",
+    ):
+        reflection_client.call("not.a.Service/Method")
+
+
+def test_reflection_error(reflection_client: GRPCClient):
+    """Any other reflection error is reported with the message from the server"""
+    response = reflection_pb2.ServerReflectionResponse(
+        error_response=reflection_pb2.ErrorResponse(
+            error_code=grpc.StatusCode.INTERNAL.value[0],
+            error_message="reflection is broken",
+        )
+    )
+
+    with patch(
+        "tavern._plugins.grpc.client.reflection_pb2_grpc.ServerReflectionStub"
+    ) as stub:
+        stub.return_value.ServerReflectionInfo.return_value = iter([response])
+        with pytest.raises(
+            exceptions.GRPCServiceException, match="reflection is broken"
+        ):
+            reflection_client.call("not.a.Service/Method")
 
 
 def pytest_generate_tests(metafunc: MarkGenerator):

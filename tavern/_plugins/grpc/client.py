@@ -124,8 +124,13 @@ class GRPCClient:
         )
         for response in ref_response:
             if response.HasField("error_response"):
+                error = response.error_response
+                if error.error_code == grpc.StatusCode.NOT_FOUND.value[0]:
+                    # call() reports this, with the name of the method as well
+                    logger.debug("%s not found by reflection", service_name)
+                    continue
                 raise exceptions.GRPCServiceException(
-                    f"Unable to get service {service_name} from reflection: {response.error_response.error_message}"
+                    f"Unable to get service {service_name} from reflection: {error.error_message}"
                 )
             self._register_file_descriptor(response.file_descriptor_response)
 
