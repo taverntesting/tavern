@@ -2,7 +2,6 @@ import collections.abc
 import dataclasses
 import inspect
 import logging
-import sys
 from collections.abc import Generator
 from typing import TYPE_CHECKING, Any, cast
 
@@ -22,43 +21,17 @@ class Tinctures:
         default_factory=list
     )
 
-    def close(self) -> None:
-        """Close any pending generator tinctures and clear the list."""
-        if not self.needs_response:
-            return
-
-        pending = list(self.needs_response)
-        self.needs_response.clear()
-        has_active_exc = sys.exc_info()[1] is not None
-        first_exc: Exception | None = None
-
-        for n in pending:
-            try:
-                n.close()
-            except Exception as exc:
-                if has_active_exc or first_exc is not None:
-                    logger.exception("Error closing tincture generator")
-                else:
-                    first_exc = exc
-
-        if first_exc is not None:
-            raise first_exc
-
     def start_tinctures(self, stage: collections.abc.Mapping) -> None:
-        self.close()
+        self.needs_response = []
         results = [t(stage) for t in self.tinctures]
 
-        try:
-            for r in results:
-                if inspect.isgenerator(r):
-                    # Store generator and start it
-                    self.needs_response.append(
-                        cast(Generator[None, tuple[Any, Any], None], r)
-                    )
-                    next(r)
-        except BaseException:
-            self.close()
-            raise
+        for r in results:
+            if inspect.isgenerator(r):
+                # Store generator and start it
+                self.needs_response.append(
+                    cast(Generator[None, tuple[Any, Any], None], r)
+                )
+                next(r)
 
     def end_tinctures(self, expected: collections.abc.Mapping, response) -> None:
         """
@@ -76,16 +49,13 @@ class Tinctures:
                 "should not be called before accumulating tinctures which need a response"
             )
 
-        try:
-            for n in self.needs_response:
-                try:
-                    n.send((expected, response))
-                except StopIteration:
-                    pass
-                else:
-                    raise exceptions.TinctureError("Tincture had more than one yield")
-        finally:
-            self.close()
+        for n in self.needs_response:
+            try:
+                n.send((expected, response))
+            except StopIteration:
+                pass
+            else:
+                raise exceptions.TinctureError("Tincture had more than one yield")
 
 
 def get_stage_tinctures(

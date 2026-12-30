@@ -696,39 +696,6 @@ class TestTinctures:
         assert pmock.call_count == 2
         assert events == ["before", "closed", "before", ("after", 200)]
 
-    def test_yielding_tincture_closed_on_final_request_failure(
-        self, fulltest, includes
-    ):
-        """A generator tincture is closed immediately when r.run() fails with no retries left."""
-        fulltest["stages"][0]["max_retries"] = 0
-        fulltest["stages"][0]["tinctures"] = [{"function": "abc"}]
-
-        events = []
-
-        def yielding_tincture(stage):
-            events.append("before")
-            try:
-                yield
-            except GeneratorExit:
-                events.append("closed")
-                raise
-
-        with (
-            patch(
-                "tavern._plugins.rest.request.requests.Session.request",
-                side_effect=requests.exceptions.ConnectionError("fatal"),
-            ) as pmock,
-            patch(
-                "tavern._core.tincture.get_wrapped_response_function",
-                return_value=yielding_tincture,
-            ),
-        ):
-            with pytest.raises(exceptions.RestRequestException):
-                run_test("heif", fulltest, includes)
-            assert events == ["before", "closed"]
-
-        assert pmock.call_count == 1
-
     def test_yielding_tincture_runs_once_per_attempt_on_verify_retry(
         self, fulltest, mockargs, includes
     ):
