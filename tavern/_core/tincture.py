@@ -31,6 +31,7 @@ class Tinctures:
         Raises:
             exceptions.TinctureError: If a tincture returns without yielding
         """
+        self.needs_response = []
         results = [t(stage) for t in self.tinctures]
 
         for r in results:
