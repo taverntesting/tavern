@@ -433,6 +433,15 @@ class TestFormatKeys:
         with pytest.raises(exceptions.MissingFormatError):
             format_keys({"a": "{b:{width}}"}, {"b": 5})
 
+    def test_format_missing_nested_format_spec_reports_bare_name(self):
+        with pytest.raises(exceptions.MissingFormatError) as excinfo:
+            format_keys({"a": "{b:{width}}"}, {"b": 5})
+        assert excinfo.value.args == ("width",)
+
+        with pytest.raises(exceptions.MissingFormatError) as excinfo:
+            format_keys({"a": "{b:{w[1]}}"}, {"b": 5})
+        assert excinfo.value.args == ("w[1]",)
+
     def test_format_missing_nested_format_spec_ignored(self):
         formatted = format_keys(
             "{b:{width}}", {"b": 5}, dangerously_ignore_string_format_errors=True

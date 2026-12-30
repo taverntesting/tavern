@@ -52,10 +52,21 @@ def _check_and_format_values(to_format: str, box_vars: Box) -> str:
             " Escape literal braces as '{{{{' and '}}}}' if they are not format placeholders."
         ) from e
 
-    for _, field_name, _, _ in would_format:
-        if field_name is None:
-            continue
+    # Fields nested in a format spec (e.g. the width in "{x:{width}}") are
+    # only resolved by format_map, so run the same check over them too;
+    # otherwise a missing one leaks a raw KeyError/IndexError (whose
+    # args carry "'width'" / "list index out of range") instead of the
+    # MissingFormatError with the bare field name raised below.
+    pending = list(would_format)
+    field_names = []
+    while pending:
+        _, field_name, format_spec, _ = pending.pop(0)
+        if field_name is not None:
+            field_names.append(field_name)
+        if format_spec:
+            pending.extend(formatter.parse(format_spec))
 
+    for field_name in field_names:
         try:
             would_replace = formatter.get_field(field_name, [], box_vars)[0]
         except KeyError as e:
