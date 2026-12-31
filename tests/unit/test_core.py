@@ -657,6 +657,78 @@ class TestTinctures:
         assert pmock.call_count == 1
         assert tincture_func_mock.call_count == len(tinctures)
 
+    def test_yielding_tincture_not_reused_after_request_retry(
+        self, fulltest, mockargs, includes
+    ):
+        """A generator tincture from a failed request attempt must be closed and not
+        receive a later retry's response."""
+        fulltest["stages"][0]["max_retries"] = 1
+        fulltest["stages"][0]["tinctures"] = [{"function": "abc"}]
+
+        events = []
+
+        def yielding_tincture(stage):
+            events.append("before")
+            try:
+                _expected, response = yield
+            except GeneratorExit:
+                events.append("closed")
+                raise
+            events.append(("after", response.status_code))
+
+        mock_response = Mock(**mockargs)
+
+        with (
+            patch(
+                "tavern._plugins.rest.request.requests.Session.request",
+                side_effect=[
+                    requests.exceptions.ConnectionError("transient"),
+                    mock_response,
+                ],
+            ) as pmock,
+            patch(
+                "tavern._core.tincture.get_wrapped_response_function",
+                return_value=yielding_tincture,
+            ),
+        ):
+            run_test("heif", fulltest, includes)
+
+        assert pmock.call_count == 2
+        assert events == ["before", "closed", "before", ("after", 200)]
+
+    def test_yielding_tincture_runs_once_per_attempt_on_verify_retry(
+        self, fulltest, mockargs, includes
+    ):
+        """A generator tincture runs once per attempt when verification fails and retries."""
+        fulltest["stages"][0]["max_retries"] = 1
+        fulltest["stages"][0]["tinctures"] = [{"function": "abc"}]
+
+        events = []
+
+        def yielding_tincture(stage):
+            events.append("before")
+            _expected, response = yield
+            events.append(("after", response.status_code))
+
+        bad_args = dict(mockargs, status_code=500)
+        bad_response = Mock(**bad_args)
+        ok_response = Mock(**mockargs)
+
+        with (
+            patch(
+                "tavern._plugins.rest.request.requests.Session.request",
+                side_effect=[bad_response, ok_response],
+            ) as pmock,
+            patch(
+                "tavern._core.tincture.get_wrapped_response_function",
+                return_value=yielding_tincture,
+            ),
+        ):
+            run_test("heif", fulltest, includes)
+
+        assert pmock.call_count == 2
+        assert events == ["before", ("after", 500), "before", ("after", 200)]
+
 
 def test_copy_config(pytestconfig):
     cfg_1 = load_global_cfg(pytestconfig)
