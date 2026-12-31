@@ -239,57 +239,19 @@ def recurse_access_key(data: Union[list, Mapping], query: str) -> Any:
     return from_jmespath
 
 
-_JMES_INTERPRETER = jmespath.visitor.TreeInterpreter()
+class _MissingKeyInterpreter(jmespath.visitor.TreeInterpreter):
+    """Records whether the last lookup failed, as jmespath returns None for missing and null"""
 
+    missing = False
 
-def _search_step(node: Any, data: Any, found: bool = True) -> tuple[Any, bool]:
-    """Run one part of a parsed JMES query, and check if it found something
+    def visit_field(self, node: Any, value: Any) -> Any:
+        self.missing = not (isinstance(value, Mapping) and node["value"] in value)
+        return super().visit_field(node, value)
 
-    jmespath returns None for a null as well as for something that does not exist.
-
-    Args:
-        node: Part of the parsed query
-        data: Data to search in, which is the result of the previous part
-        found: Whether the previous part found something
-
-    Returns:
-        tuple of the result, and whether it was found
-    """
-    result = _JMES_INTERPRETER.visit(node, data)
-    if result is not None:
-        return result, True
-
-    children = node["children"]
-
-    match node["type"]:
-        case "field":
-            found = isinstance(data, Mapping) and node["value"] in data
-        case "index":
-            found = isinstance(data, list) and (-len(data) <= node["value"] < len(data))
-        case "subexpression" | "index_expression" | "pipe":
-            for child in children:
-                data, found = _search_step(child, data, found)
-        case "projection" | "value_projection" | "filter_projection" | "flatten":
-            # There was no list or dict to go through
-            base, found = _search_step(children[0], data, found)
-            found = found and base is None
-        case "or_expression":
-            left, left_found = _search_step(children[0], data, found)
-            _, found = _search_step(children[1], data, found)
-            found = found or (left_found and left is None)
-        case "and_expression":
-            left, found = _search_step(children[0], data, found)
-            if left is not None:
-                _, found = _search_step(children[1], data, found)
-        case (
-            "current" | "identity" | "slice" | "multi_select_list" | "multi_select_dict"
-        ):
-            found = found and data is None
-        case _:
-            # The result of a function or a comparison, or a literal null
-            found = True
-
-    return None, found
+    def visit_index(self, node: Any, value: Any) -> Any:
+        size = len(value) if isinstance(value, list) else 0
+        self.missing = node["value"] not in range(-size, size)
+        return super().visit_index(node, value)
 
 
 def access_existing_key(data: Union[list, Mapping], query: str) -> Any:
@@ -319,8 +281,9 @@ def access_existing_key(data: Union[list, Mapping], query: str) -> Any:
     result = recurse_access_key(data, query)
 
     if result is None:
-        _, found = _search_step(jmespath.compile(query).parsed, data)
-        if not found:
+        interpreter = _MissingKeyInterpreter()
+        interpreter.visit(jmespath.compile(query).parsed, data)
+        if interpreter.missing:
             raise exceptions.KeySearchNotFoundError(f"Nothing found for '{query}'")
 
     return result
