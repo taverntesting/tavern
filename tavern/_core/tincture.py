@@ -22,6 +22,7 @@ class Tinctures:
     )
 
     def start_tinctures(self, stage: collections.abc.Mapping) -> None:
+        self.needs_response = []
         results = [t(stage) for t in self.tinctures]
 
         for r in results:

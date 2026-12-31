@@ -48,8 +48,9 @@ an exception\. Default: False
 
 For HTTP responses, also includes:
     - body \(any JSON type, usually dict or list\): Parsed body if Content-Type is
-      application/json and it is valid JSON, otherwise the raw bytes as an opaque
-      object, which can only be passed to the 're' functions
+      application/json, otherwise the raw bytes as an opaque object, which can only be
+      passed to the 're' functions\. The test fails if Content-Type is
+      application/json but the body is empty or is not valid JSON
     - status\_code \(int\): HTTP status code
     - headers \(dict\[str, str\]\): Response headers, with lowercase names
     - cookies \(dict\[str, str\]\): Values of the cookies set by the response, by name

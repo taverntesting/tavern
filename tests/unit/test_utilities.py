@@ -235,6 +235,34 @@ class TestMatchRecursive:
         with pytest.raises(exceptions.KeyMismatchError):
             check_keys_match_recursive(token, response, [])
 
+    @pytest.mark.parametrize(
+        "strict",
+        [True, False, StrictOption("json", StrictSetting.LIST_ANY_ORDER)],
+    )
+    @pytest.mark.parametrize(
+        "expected, actual",
+        [
+            (False, 0),
+            (0, False),
+            (True, 1),
+            (1, True),
+            (True, 1.0),
+            ({"a": {"b": False}}, {"a": {"b": 0}}),
+            ([1, True], [1, 1]),
+            ((True,), (1,)),
+            ({"a": (1, [False])}, {"a": (1, [0])}),
+            ({"a": [{"b": 1}]}, {"a": [{"b": True}]}),
+        ],
+    )
+    def test_bool_does_not_match_number(self, expected, actual, strict):
+        """Python says False == 0 and True == 1, but a response should not match"""
+        with pytest.raises(exceptions.KeyMismatchError):
+            check_keys_match_recursive(expected, actual, [], strict)
+
+    def test_int_matches_equal_float(self):
+        """json only has one number type"""
+        check_keys_match_recursive({"a": [1]}, {"a": [1.0]}, [])
+
 
 class TestNonStrictListMatching:
     def test_match_list_items(self):

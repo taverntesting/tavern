@@ -7,7 +7,7 @@ import pytest
 from faker import Faker
 
 from tavern._core import exceptions
-from tavern._core.pytest.file import YamlFile, _get_parametrized_items
+from tavern._core.pytest.file import YamlFile, _get_parametrized_items, _maybe_load_ext
 
 
 @dataclass
@@ -211,9 +211,69 @@ class TestMakeFile:
             with pytest.raises(exceptions.BadSchemaError):
                 get_parametrised_tests(marks)
 
+    @pytest.mark.parametrize(
+        ("key", "ext_val"),
+        (
+            ("a", {"$ext": {"function": "a:v"}}),
+            (["a"], [{"$ext": {"function": "a:v"}}]),
+        ),
+    )
+    def test_ext_function_in_every_combination(self, faker, key, ext_val):
+        """The ext function is used for every combination with another mark"""
+        with patch(
+            "tavern._core.pytest.file.get_wrapped_create_function",
+            lambda _: lambda: {"from_ext": 1},
+        ):
+            marks = [
+                {"parametrize": {"key": key, "vals": [ext_val]}},
+                {"parametrize": {"key": "b", "vals": [1, 2]}},
+            ]
+
+            tests = get_parametrised_tests(marks)
+
+        assert [t.parametrize_vars for t in tests] == [
+            {"a": {"from_ext": 1}, "b": 1},
+            {"a": {"from_ext": 1}, "b": 2},
+        ]
+
 
 def test_doc_string():
     args = mock_args()
     y = YamlFile.from_parent(args.parent, path=args.path)
 
     assert isinstance(y.obj.__doc__, str)
+
+
+class TestExtValueInParametrize:
+    """A $ext function in a parametrize value, with and without other keys"""
+
+    @staticmethod
+    def load_ext(value):
+        """Load the ext function in value, counting how often it is called"""
+        calls = []
+
+        def ext_function():
+            calls.append(None)
+            return {"from_ext": len(calls)}
+
+        with patch(
+            "tavern._core.pytest.file.get_wrapped_create_function",
+            lambda _: ext_function,
+        ):
+            key, loaded = _maybe_load_ext(("a", value))
+
+        return loaded, len(calls)
+
+    def test_merged_with_existing_keys(self):
+        loaded, n_calls = self.load_ext(
+            {"testkey": "testval", "$ext": {"function": "a:v"}}
+        )
+
+        assert n_calls == 1
+        assert loaded == {"testkey": "testval", "from_ext": 1}
+
+    def test_on_its_own(self):
+        loaded, n_calls = self.load_ext({"$ext": {"function": "a:v"}})
+
+        assert n_calls == 1
+        assert loaded == {"from_ext": 1}

@@ -2,7 +2,7 @@ import dataclasses
 import logging
 from typing import Any
 
-import starlark
+from tavern._core import exceptions
 
 _STARLARK_PRIMITIVES = (str, int, float, bool, type(None))
 
@@ -12,18 +12,33 @@ logger = logging.getLogger(__name__)
 def to_starlark(obj: Any) -> Any:
     """Recursively convert an arbitrary Python object to a Starlark-safe value.
 
-    Primitives, dicts (with string keys) and lists are kept as-is (recursed).
+    Primitives, dicts and lists are kept as-is (recursed), except that dict keys are
+    converted to strings, the only type of key starlark accepts from Python.
     Everything else is wrapped in an ``OpaquePythonObject`` so it can be passed
     through Starlark without triggering JSON serialisation.
+
+    Raises:
+        exceptions.StarlarkConversionError: if two keys in a dict convert to the same string
     """
+    # Local import so that import_starlark() can report that the 'scriptable' extra is missing
+    import starlark
+
     if isinstance(obj, _STARLARK_PRIMITIVES):
         return obj
     if isinstance(obj, starlark.OpaquePythonObject):
         return obj  # already wrapped
-    if dataclasses.is_dataclass(obj):
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
         return to_starlark(dataclasses.asdict(obj))
     if isinstance(obj, dict):
-        return {k: to_starlark(v) for k, v in obj.items()}
+        converted: dict[str, Any] = {}
+        for k, v in obj.items():
+            key = str(k)
+            if key in converted:
+                raise exceptions.StarlarkConversionError(
+                    f"More than one dictionary key converts to the string '{key}'"
+                )
+            converted[key] = to_starlark(v)
+        return converted
     if isinstance(obj, list | tuple):
         return [to_starlark(item) for item in obj]
     return starlark.OpaquePythonObject(obj)

@@ -431,19 +431,23 @@ resp = run_stage("verify_data", extra_vars={
 - `name` (string, required): Stage ID to execute
 - `continue_on_fail` (bool, optional): If `True`, return a failed response instead of raising an exception. Default:
   `False`
-- `extra_vars` (dict, optional): Additional variables to merge into the stage's configuration
+- `extra_vars` (dict, optional): Additional variables to merge into the stage's configuration. These only apply to this
+  stage, but any value the stage saves is available to later stages, even if it has the same name as one of these
 
 **Return value:** A response struct with properties:
 
 - `.failed` (bool): `True` if the stage failed
 - `.success` (bool): `True` if the stage succeeded
-- `.request_vars` (`dict`): Variables captured during request execution
+- `.request_vars` (`dict`): Variables captured during request execution. Dictionary keys are always strings, so a variable
+  defined as `codes: {1: one}` is read with `resp.request_vars["codes"]["1"]`. It is an error for two keys in a
+  dictionary to convert to the same string, such as `1` and `"1"`
 - `.stage_name` (`str`): Name of the executed stage
 
 The struct also has properties specific to the response type. For HTTP responses:
 
-- `.body` (any JSON type, usually `dict` or `list`): Parsed body if `Content-Type` is `application/json` and it is valid
-  JSON, otherwise the raw bytes as an [opaque object](#type-restrictions), which can only be passed to the [`re` functions](#regex-functions)
+- `.body` (any JSON type, usually `dict` or `list`): Parsed body if `Content-Type` is `application/json`, otherwise the raw
+  bytes as an [opaque object](#type-restrictions), which can only be passed to the [`re` functions](#regex-functions). The
+  test fails if `Content-Type` is `application/json` but the body is empty or is not valid JSON
 - `.status_code` (`int`): HTTP status code
 - `.headers` (`dict[str, str]`): Response headers. The names are always lowercase, for example
   `resp.headers["content-type"]`
@@ -694,6 +698,39 @@ Starlark error messages can be unhelpful when debugging failures. Error context 
 2. Check stage IDs match exactly (case-sensitive)
 3. Verify `control_flow` indentation (YAML multi-line strings)
 4. Test regex patterns separately before using in scripts
+
+### Checking scripts without running them
+
+`python -m tavern.check_starlark` finds syntax errors and undefined names in scripts, and type errors inside functions,
+without running them. It is meant for editor plugins. It reads a JSON list of scripts from stdin, each with the key it came from
+(`control_flow`, `if`, `retry_until` or `fail_if`), and writes a list of problems for each script to stdout:
+
+```bash
+echo '[{"key": "if", "script": "{var_x} > 2 and foo"}]' | python -m tavern.check_starlark
+```
+
+```json
+[
+  [
+    {
+      "kind": "undefined-name",
+      "line": 1,
+      "column": 17,
+      "end_line": 1,
+      "end_column": 20,
+      "message": "Variable `foo` not found, did you mean `bool`?"
+    }
+  ]
+]
+```
+
+- `kind` is `syntax-error`, `undefined-name` or `type-error`. A syntax error hides any other problems in that script.
+- Format syntax which can never work is a `syntax-error`: a variable with no name, such as `{}` or `{0}`, a variable split
+  across lines, or an unmatched brace. Use `{{` and `}}` for literal braces everywhere except in `control_flow`.
+- Lines and columns count characters from 1, and the end column is exclusive.
+- If the `scriptable` extra is not installed, it raises `DependencyMissingError`: the traceback goes to stderr and the command exits with 1.
+- It does not check that format variables exist, the arguments of helpers like `run_stage()`, or that a helper named in
+  `load()` exists.
 
 ### Type Restrictions
 

@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 
+from tavern._core import exceptions
+
 if TYPE_CHECKING:
     from tavern._plugins.grpc.request import WrappedFuture
 
@@ -37,6 +39,8 @@ def create_response_struct(
         dict of response values
 
     Raises:
+        exceptions.InvalidJSONResponseError: if the response has a JSON content type but the
+            body is not valid JSON
         NotImplementedError: if the response is from a plugin which is not supported yet
     """
     base_dict: dict[str, Any] = {
@@ -54,17 +58,16 @@ def create_response_struct(
     if isinstance(response, requests.Response):
         content_type = response.headers.get("Content-Type", "")
 
-        # Try to parse JSON body, fall back to raw content
-        body = response.content
         if "application/json" in content_type:
             try:
                 body = response.json()
-            except ValueError:
-                # requests.exceptions.JSONDecodeError does not exist before requests 2.27
-                logger.warning(
-                    "Body of the response from stage '%s' was not valid JSON",
-                    stage_name,
-                )
+            except ValueError as e:
+                raise exceptions.InvalidJSONResponseError(
+                    f"Response from stage '{stage_name}' (status code {response.status_code}) "
+                    f"had Content-Type '{content_type}' but the body was not valid JSON: {e}"
+                ) from e
+        else:
+            body = response.content
 
         base_dict.update(
             {

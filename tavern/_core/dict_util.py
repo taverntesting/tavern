@@ -1,7 +1,6 @@
 import functools
 import logging
 import os
-import re
 import string
 import typing
 from collections.abc import Collection, Iterator, Mapping, Sequence
@@ -113,16 +112,14 @@ def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
             f"When using {yaml_tag}, there can only be one exactly format value, but got {len(would_format)}"
         )
 
-    (_, field_name, format_spec, conversion) = would_format[0]
+    (literal_text, field_name, format_spec, conversion) = would_format[0]
 
     if field_name is None:
         raise exceptions.InvalidFormattedJsonError(
             f"Invalid string used for {yaml_tag}"
         )
 
-    pattern = r"{" + field_name + r".*}"
-
-    if not re.match(pattern, to_format):
+    if literal_text:
         raise exceptions.InvalidFormattedJsonError(
             f"Invalid format specifier '{to_format}' for {yaml_tag}"
         )
@@ -335,6 +332,27 @@ def yield_keyvals(block: Union[list, dict]) -> Iterator[tuple[list, str, str]]:
 Checked = typing.TypeVar("Checked", dict, Collection, str)
 
 
+def _bools_match(expected_val: Any, actual_val: Any) -> bool:
+    """Check that two values which compare equal also have bools in the same places
+
+    Python treats False == 0 and True == 1, but they are different values in a response
+
+    Example:
+
+        >>> _bools_match({"a": [1]}, {"a": [1.0]})
+        True
+        >>> _bools_match({"a": [1]}, {"a": [True]})
+        False
+    """
+    if isinstance(expected_val, dict):
+        return all(_bools_match(v, actual_val[k]) for k, v in expected_val.items())
+    if isinstance(expected_val, (list, tuple)):
+        return all(map(_bools_match, expected_val, actual_val))
+    if isinstance(expected_val, bool) or isinstance(actual_val, bool):
+        return expected_val is actual_val
+    return True
+
+
 def check_keys_match_recursive[Checked: (dict, Collection, str)](
     expected_val: Checked,
     actual_val: Checked,
@@ -418,6 +436,7 @@ def check_keys_match_recursive[Checked: (dict, Collection, str)](
 
     try:
         assert actual_val == expected_val  # noqa
+        assert _bools_match(expected_val, actual_val)  # noqa
     except AssertionError as e:
         # At this point, there is likely to be an error unless we're using any
         # of the type sentinels

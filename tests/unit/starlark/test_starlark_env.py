@@ -244,25 +244,6 @@ class TestCreateResponseStruct:
             "stage_name": "mqtt_stage",
         }
 
-    def test_create_response_struct_invalid_json(self, basic_runner):
-        """A body which claims to be JSON, but is not, is passed through as it is"""
-        response = requests.Response()
-        response.status_code = 500
-        response.headers["Content-Type"] = "application/json"
-        response._content = b"Internal server error"
-
-        stage_response = StageResponse(
-            success=False,
-            response=response,
-            request_vars={},
-            stage_name="broken_stage",
-        )
-
-        result = basic_runner._create_response_struct(stage_response)
-
-        assert result["status_code"] == 500
-        assert result["body"] == b"Internal server error"
-
 
 class TestStarlarkExecution:
     """Tests that execute actual Starlark scripts."""
@@ -468,6 +449,36 @@ resp = run_stage("get_cookie", extra_vars={"custom_var": "custom_value"})
 
         assert fix_test_config.variables["token"] == "abc"
         assert "user" not in fix_test_config.variables
+
+    @pytest.mark.parametrize("saved_value", [1, 2])
+    def test_run_stage_keeps_saved_value_with_same_name_as_extra_var(
+        self,
+        basic_runner,
+        fix_test_config,
+        sample_stage,
+        mock_response,
+        saved_value,
+    ):
+        """A saved value is kept even if it has the same name, or value, as an extra_var"""
+
+        def make_runner(**kwargs):
+            def save_user_id(idx, stage):
+                kwargs["test_block_config"].variables.update({"user_id": saved_value})
+                return mock_response
+
+            return Mock(run_stage=save_user_id)
+
+        with patch(
+            "tavern._core.starlark.starlark_env._TestRunner", side_effect=make_runner
+        ):
+            basic_runner._run_stage(
+                sample_stage,
+                continue_on_fail=False,
+                extra_vars={"user_id": 1, "other": "a"},
+            )
+
+        assert fix_test_config.variables["user_id"] == saved_value
+        assert "other" not in fix_test_config.variables
 
     def test_run_stage_continue_on_fail(
         self,

@@ -398,6 +398,33 @@ class TestFormatWithJson:
 
         assert val == item
 
+    @pytest.mark.parametrize(
+        ("to_format", "expected"),
+        [
+            ("{users[0]}", {"id": 7}),
+            ("{users[1][id]}", 8),
+            ("{response.results[0].tags}", ["a", "b"]),
+            ("{response[results][0][tags][1]}", "b"),
+        ],
+    )
+    def test_custom_format_indexed(self, to_format, expected):
+        """Can use an index or a key in the format string"""
+        val = format_keys(
+            ForceIncludeToken(to_format),
+            {
+                "users": [{"id": 7}, {"id": 8}],
+                "response": {"results": [{"tags": ["a", "b"]}]},
+            },
+        )
+
+        assert val == expected
+
+    @pytest.mark.parametrize("to_format", ["gg{fd[0]}", "{fd[0]}gg"])
+    def test_bad_format_string_extra_indexed(self, to_format):
+        """Extra things around an indexed value are still an error"""
+        with pytest.raises(exceptions.InvalidFormattedJsonError):
+            format_keys(ForceIncludeToken(to_format), {"fd": ["123"]})
+
     def test_bad_format_string_extra(self):
         """Extra things in format string"""
         with pytest.raises(exceptions.InvalidFormattedJsonError):
