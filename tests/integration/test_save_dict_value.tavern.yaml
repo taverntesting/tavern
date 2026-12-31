@@ -32,3 +32,18 @@ stages:
       status_code: 200
       json:
         value: value
+
+---
+test_name: Test saving a value which is not in the response
+
+_xfail: run
+
+stages:
+  - name: Save something that does not exist
+    request:
+      url: "{global_host}/fake_dictionary"
+    response:
+      status_code: 200
+      save:
+        json:
+          missing_value: top.missing

@@ -125,6 +125,59 @@ class TestSave:
 
         assert r.errors
 
+    @pytest.mark.parametrize(
+        "save_from, query",
+        (
+            ("json", "token"),
+            ("json", "nested.token"),
+            ("json", "nested.empty.token"),
+            ("json", "list[3]"),
+            ("json", "list[?@ == `4`] | [0]"),
+            ("headers", "location"),
+            ("redirect_query_params", "token"),
+        ),
+    )
+    def test_save_missing_value(self, save_from, query, example_response, includes):
+        """A value which is not in the response is an error, others are still saved"""
+        example_response["save"] = {save_from: {"missing": query, "found": "code"}}
+
+        r = RestResponse(Mock(), "Test 1", example_response, includes)
+
+        saved = r.maybe_get_save_values_from_save_block(
+            save_from, {"code": "abc", "nested": {"empty": None}, "list": [1, None]}
+        )
+
+        assert saved == {"found": "abc"}
+
+        assert len(r.errors) == 1
+        assert f"Wanted to save '{query}' from '{save_from}'" in r.errors[0]
+
+    @pytest.mark.parametrize(
+        "query",
+        (
+            "empty",
+            "nested.empty",
+            "list[1]",
+            "missing || empty",
+            "[nested][?empty == `null`] | [0].empty",
+            "to_number(empty)",
+            "max(list[?@ > `1`])",
+        ),
+    )
+    def test_save_null(self, query, example_response, includes):
+        """A null is a value, not something missing from the response"""
+        example_response["save"] = {"json": {"nothing": query}}
+
+        r = RestResponse(Mock(), "Test 1", example_response, includes)
+
+        saved = r.maybe_get_save_values_from_save_block(
+            "json", {"empty": None, "nested": {"empty": None}, "list": [1, None]}
+        )
+
+        assert saved == {"nothing": None}
+
+        assert not r.errors
+
 
 class TestValidate:
     def test_simple_validate_body(self, example_response, includes):

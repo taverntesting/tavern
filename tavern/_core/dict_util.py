@@ -8,6 +8,7 @@ from typing import Any, Union
 
 import box
 import jmespath.exceptions
+import jmespath.visitor
 from box.box import Box
 
 from tavern._core import exceptions
@@ -236,6 +237,56 @@ def recurse_access_key(data: Union[list, Mapping], query: str) -> Any:
         raise exceptions.JMESError("Invalid JMES query") from e
 
     return from_jmespath
+
+
+class _MissingKeyInterpreter(jmespath.visitor.TreeInterpreter):
+    """Records whether the last lookup failed, as jmespath returns None for missing and null"""
+
+    missing = False
+
+    def visit_field(self, node: Any, value: Any) -> Any:
+        self.missing = not (isinstance(value, Mapping) and node["value"] in value)
+        return super().visit_field(node, value)
+
+    def visit_index(self, node: Any, value: Any) -> Any:
+        size = len(value) if isinstance(value, list) else 0
+        self.missing = node["value"] not in range(-size, size)
+        return super().visit_index(node, value)
+
+
+def access_existing_key(data: Union[list, Mapping], query: str) -> Any:
+    """
+    Like recurse_access_key, but it is an error if there is nothing to find.
+
+    Example:
+
+        >>> access_existing_key({"a": {"b": None}}, "a.b") is None
+        True
+        >>> access_existing_key({"a": {"b": None}}, "a.c")
+        Traceback (most recent call last):
+        ...
+        tavern._core.exceptions.KeySearchNotFoundError: Nothing found for 'a.c'
+
+    Args:
+        data: Data to search in
+        query: Query to run
+
+    Raises:
+        JMESError: if there was an error parsing the query
+        KeySearchNotFoundError: if nothing was found
+
+    Returns:
+        Whatever was found by the search
+    """
+    result = recurse_access_key(data, query)
+
+    if result is None:
+        interpreter = _MissingKeyInterpreter()
+        interpreter.visit(jmespath.compile(query).parsed, data)
+        if interpreter.missing:
+            raise exceptions.KeySearchNotFoundError(f"Nothing found for '{query}'")
+
+    return result
 
 
 def deep_dict_merge(initial_dct: dict, merge_dct: Mapping) -> dict:

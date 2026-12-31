@@ -9,8 +9,8 @@ from typing import Any
 from tavern._core import exceptions
 from tavern._core.dict_util import (
     Checked,
+    access_existing_key,
     check_keys_match_recursive,
-    recurse_access_key,
 )
 from tavern._core.extfunctions import get_wrapped_response_function
 from tavern._core.pytest.config import TestConfig
@@ -303,7 +303,7 @@ class BaseResponse(metaclass=abc.ABCMeta):
 
         for save_as, joined_key in to_save.items():
             try:
-                saved[save_as] = recurse_access_key(save_from, joined_key)
+                saved[save_as] = access_existing_key(save_from, joined_key)
             except (
                 exceptions.InvalidQueryResultTypeError,
                 exceptions.KeySearchNotFoundError,
