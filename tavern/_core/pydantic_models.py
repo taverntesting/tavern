@@ -138,6 +138,7 @@ class RestRequestSpec(_BaseKeyValidator):
     cookies: Optional[Union[dict, list]] = None
     cert: Optional[Union[str, list, int, dict]] = None  # dict for $ext
     follow_redirects: Optional[bool] = None
+    proxies: Optional[dict[str, str]] = None
 
 
 # --- MQTT request spec ---

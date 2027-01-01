@@ -223,6 +223,12 @@ class TestTypeValidation:
         result = RestRequestSpec.validate_keys(data)
         assert result["verify"] == "/path/to/ca.pem"
 
+    @pytest.mark.parametrize("proxies", ["http://localhost:8500", {"http": 8500}])
+    def test_rest_proxies_must_be_mapping_of_strings(self, proxies):
+        data = {"url": "http://example.com", "proxies": proxies}
+        with pytest.raises(exceptions.UnexpectedKeysError):
+            RestRequestSpec.validate_keys(data)
+
     def test_rest_json_can_be_dict(self):
         data = {"url": "http://example.com", "json": {"key": "value"}}
         result = RestRequestSpec.validate_keys(data)

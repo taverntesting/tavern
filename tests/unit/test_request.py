@@ -379,6 +379,19 @@ class TestOptionalDefaults:
 
         assert args["verify"] == verify
 
+    def test_format_proxies(self, req, includes):
+        """'proxies' should be formatted and passed through to requests.request"""
+
+        includes.variables["proxy"] = "http://localhost:8500"
+        req["proxies"] = {"http": "{proxy}", "https": ""}
+
+        args = get_request_args(req, includes)
+
+        assert args["proxies"] == {"http": "http://localhost:8500", "https": ""}
+
+    def test_no_proxies_by_default(self, req, includes):
+        assert "proxies" not in get_request_args(req, includes)
+
 
 class TestFileBody:
     def test_file_body_format(self, req, includes):

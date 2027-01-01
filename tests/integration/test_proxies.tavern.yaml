@@ -1,0 +1,72 @@
+---
+test_name: Test sending a request through a proxy
+
+includes:
+  - !include common.yaml
+
+stages:
+  - name: The host does not exist, so only the proxy (the test server) can answer
+    request:
+      url: http://tavern.invalid/headers
+      proxies:
+        http: "{host}"
+    response:
+      status_code: 200
+      headers:
+        X-Integration-Value: _HelloWorld1
+
+---
+test_name: Test an empty proxy sends the request directly
+
+includes:
+  - !include common.yaml
+
+marks:
+  - parametrize:
+      key: proxy
+      vals:
+        - ""
+        - "{host}"
+
+stages:
+  - name: Get the same response with and without the proxy
+    request:
+      url: "{host}/headers"
+      proxies:
+        http: "{proxy}"
+    response:
+      status_code: 200
+      headers:
+        X-Integration-Value: _HelloWorld1
+
+---
+test_name: Test an empty proxies key is the same as no key
+
+includes:
+  - !include common.yaml
+
+stages:
+  - name: Get the response directly
+    request:
+      url: "{host}/headers"
+      proxies:
+    response:
+      status_code: 200
+      headers:
+        X-Integration-Value: _HelloWorld1
+
+---
+test_name: Test cannot pass a proxy that is not in a mapping
+
+_xfail: verify
+
+includes:
+  - !include common.yaml
+
+stages:
+  - name: Use proxies incorrectly
+    request:
+      url: "{host}/headers"
+      proxies: "{host}"
+    response:
+      status_code: 200

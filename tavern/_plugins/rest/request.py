@@ -237,7 +237,7 @@ def get_request_args(rspec: dict, test_block_config: TestConfig) -> dict:
         if isinstance(value, dict):
             request_args["params"][key] = quote_plus(json.dumps(value))
 
-    optional = {"verify", "stream"}
+    optional = {"verify", "stream", "proxies"}
 
     for key in optional:
         if key in fspec:
