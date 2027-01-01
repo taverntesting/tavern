@@ -200,6 +200,14 @@ class TestCookies:
 
         assert _read_expected_cookies(mock_session, req, includes) == expected
 
+    def test_number_cookie_override_can_be_sent(self, mock_session, req, includes):
+        req["cookies"] = [{"a": 123, "b": 1.5}]
+
+        cookies = _read_expected_cookies(mock_session, req, includes)
+        prepared = requests.Request("GET", "http://a.com", cookies=cookies).prepare()
+
+        assert prepared.headers["Cookie"] == "a=123; b=1.5"
+
     def test_duplicate_multi_cookie_overrides(self, mock_session, req, includes):
         req["cookies"] = [{"a": "first", "b": "second"}, {"a": "replacement"}]
 

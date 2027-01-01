@@ -372,7 +372,12 @@ def _read_expected_cookies(
         )
 
     # 'extra' should be a list of dictionaries - merge them into one here
-    from_extra = {k: v for mapping in extra for (k, v) in mapping.items()}
+    # requests only accepts strings as cookie values, but YAML reads 123 as a number
+    from_extra = {
+        k: str(v) if type(v) in (int, float) else v
+        for mapping in extra
+        for (k, v) in mapping.items()
+    }
 
     if sum(len(mapping) for mapping in extra) != len(from_extra):
         logger.error("Duplicate cookie override values specified")
