@@ -17,6 +17,7 @@ from tavern._core.dict_util import (
     format_keys,
     recurse_access_key,
 )
+from tavern._core.extfunctions import get_wrapped_create_function
 from tavern._core.loader import (
     ANYTHING,
     DictSentinel,
@@ -80,6 +81,15 @@ class TestValidateFunctions:
 
         with pytest.raises(exceptions.BadSchemaError):
             validate_extensions(spec, None, None)
+
+    @pytest.mark.parametrize("error", ("KeyError('a')", "RuntimeError('a')"))
+    def test_error_in_module(self, tmp_path, monkeypatch, error):
+        """An error from the user's module is not mistaken for a mistake in the block"""
+        (tmp_path / "raises_on_import.py").write_text(f"raise {error}")
+        monkeypatch.syspath_prepend(tmp_path)
+
+        with pytest.raises(exceptions.InvalidExtFunctionError, match="importing"):
+            get_wrapped_create_function({"function": "raises_on_import:abc"})
 
 
 class TestDictMerge:
@@ -482,6 +492,11 @@ class TestRecurseAccess:
         """Searching for data not in given data returns None, because of the way the jmespath library works..."""
 
         assert recurse_access_key(nested_data, new_query) is None
+
+    @pytest.mark.parametrize("query", ("a[", "missing_function(a)", "abs(a)", ""))
+    def test_invalid_search(self, nested_data, query):
+        with pytest.raises(exceptions.JMESError, match="Invalid JMES query"):
+            recurse_access_key(nested_data, query)
 
 
 class TestLoadCfg:

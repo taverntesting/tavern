@@ -55,21 +55,23 @@ def import_ext_function(entrypoint: str) -> Callable:
         function loaded from entrypoint
 
     Raises:
-        InvalidExtFunctionError: If the module or function did not exist
+        InvalidExtFunctionError: If the module could not be imported, or the function did
+            not exist
     """
     logger = _getlogger()
 
     try:
         module, funcname = entrypoint.split(":")
-    except ValueError as e:
+    except (ValueError, AttributeError) as e:
         msg = "Expected entrypoint in the form module.submodule:function"
         logger.exception(msg)
         raise exceptions.InvalidExtFunctionError(msg) from e
 
     try:
         imported = importlib.import_module(module)
-    except ImportError as e:
-        msg = f"Error importing module {module}"
+    except Exception as e:
+        # This runs the user's module, which can raise anything
+        msg = f"Error importing module {module}: {e!r}"
         logger.exception(msg)
         raise exceptions.InvalidExtFunctionError(msg) from e
 
@@ -135,13 +137,13 @@ def _get_ext_values(ext: Mapping) -> tuple[Callable, Iterable, Mapping]:
     args = ext.get("extra_args") or ()
     kwargs = ext.get("extra_kwargs") or {}
     try:
-        func = import_ext_function(ext["function"])
+        entrypoint = ext["function"]
     except KeyError as e:
         raise exceptions.BadSchemaError(
             "No function specified in external function block"
         ) from e
 
-    return func, args, kwargs
+    return import_ext_function(entrypoint), args, kwargs
 
 
 def update_from_ext(request_args: dict, keys_to_check: list[str]) -> None:

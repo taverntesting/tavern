@@ -56,8 +56,10 @@ class CommonResponse(BaseResponse):
                     check_code(code_)
             else:
                 check_code(in_file)
-        except TypeError as e:
-            raise exceptions.BadSchemaError("Invalid code") from e
+        except (TypeError, ValueError) as e:
+            raise exceptions.BadSchemaError(
+                f"Invalid status code '{in_file}': {e}"
+            ) from e
 
     def __str__(self) -> str:
         if self.response:

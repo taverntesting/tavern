@@ -322,6 +322,13 @@ class TestMatchStatusCodes:
 
         assert r.errors
 
+    @pytest.mark.parametrize("status_code", ("abc", [200, "abc"], {"a": "b"}))
+    def test_invalid_status_code(self, example_response, includes, status_code):
+        example_response["status_code"] = status_code
+
+        with pytest.raises(exceptions.BadSchemaError, match="Invalid status code"):
+            RestResponse(Mock(), "Test 1", example_response, includes)
+
 
 class TestNestedValidate:
     def test_validate_nested_null(self, example_response, includes):

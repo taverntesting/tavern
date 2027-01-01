@@ -62,6 +62,11 @@ def validate_comparison(each_comparison: dict[Any, Any]):
             f"Invalid keys given to JMES validation function (got extra keys: {extra})"
         )
 
+    if missing := {"jmespath", "operator", "expected"} - set(each_comparison.keys()):
+        raise exceptions.BadSchemaError(
+            f"Missing keys for JMES validation function: {missing}"
+        )
+
     jmespath, _operator, expected = (
         each_comparison["jmespath"],
         each_comparison["operator"],
@@ -71,7 +76,9 @@ def validate_comparison(each_comparison: dict[Any, Any]):
     try:
         COMPARATORS[_operator]
     except KeyError as e:
-        raise exceptions.BadSchemaError("Invalid comparator given") from e
+        raise exceptions.BadSchemaError(
+            f"Invalid comparator given: '{_operator}'"
+        ) from e
 
     return jmespath, _operator, expected
 
@@ -79,5 +86,13 @@ def validate_comparison(each_comparison: dict[Any, Any]):
 def actual_validation(
     _operator: str, _actual, expected, _expression, expression
 ) -> None:
-    if not COMPARATORS[_operator](_actual, expected):
+    try:
+        matches = COMPARATORS[_operator](_actual, expected)
+    except (TypeError, re.error) as e:
+        # eg, using 'lt' on a value which was not in the response
+        raise exceptions.JMESError(
+            f"Unable to validate '{expression}' ({_expression}): {e}"
+        ) from e
+
+    if not matches:
         raise exceptions.JMESError(f"Validation '{expression}' ({_expression}) failed!")

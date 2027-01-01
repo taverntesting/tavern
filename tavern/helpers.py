@@ -4,7 +4,6 @@ import logging
 import re
 from collections.abc import Iterable, Mapping
 
-import jmespath
 import jwt
 import requests
 from box.box import Box
@@ -141,7 +140,12 @@ def validate_regex(
         raise exceptions.BadSchemaError("Can only specify one of header or jmespath")
 
     if header:
-        content = response.headers[header]
+        try:
+            content = response.headers[header]
+        except KeyError as e:
+            raise exceptions.RegexAccessError(
+                f"No '{header}' header in response to match against"
+            ) from e
     else:
         content = response.text
 
@@ -188,17 +192,12 @@ def validate_content(response: requests.Response, comparisons: Iterable[dict]) -
         path, _operator, expected = validate_comparison(each_comparison)
         logger.debug("Searching for '%s' in '%s'", path, response.json())
 
-        actual = jmespath.search(path, response.json())
+        actual = recurse_access_key(response.json(), path)
 
         expression = " ".join([str(path), str(_operator), str(expected)])
         parsed_expression = " ".join([str(actual), str(_operator), str(expected)])
 
-        try:
-            actual_validation(
-                _operator, actual, expected, parsed_expression, expression
-            )
-        except AssertionError as e:
-            raise exceptions.JMESError("Error validating JMES") from e
+        actual_validation(_operator, actual, expected, parsed_expression, expression)
 
 
 def check_jmespath_match(parsed_response, query: str, expected: str | None = None):
@@ -211,7 +210,7 @@ def check_jmespath_match(parsed_response, query: str, expected: str | None = Non
         expected: Possible value to match against. If None,
             'query' will just check that _something_ is present
     """
-    actual = jmespath.search(query, parsed_response)
+    actual = recurse_access_key(parsed_response, query)
 
     msg = f"JMES path '{query}' not found in response"
 
