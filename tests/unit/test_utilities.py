@@ -21,6 +21,7 @@ from tavern._core.loader import (
     ANYTHING,
     DictSentinel,
     FloatSentinel,
+    ForceIncludeToken,
     IncludeLoader,
     IntSentinel,
     ListSentinel,
@@ -425,6 +426,20 @@ class TestFormatKeys:
 
         with pytest.raises(exceptions.MissingFormatError):
             format_keys(to_format, {})
+
+    def test_format_force_include_missing_raises(self):
+        with pytest.raises(exceptions.MissingFormatError):
+            format_keys(ForceIncludeToken("{b}"), {})
+
+    def test_format_force_include_missing_ignored(self):
+        assert (
+            format_keys(
+                ForceIncludeToken("{b}"),
+                {},
+                dangerously_ignore_string_format_errors=True,
+            )
+            == "{b}"
+        )
 
     def test_format_success(self):
         to_format = {"a": "{b}"}
