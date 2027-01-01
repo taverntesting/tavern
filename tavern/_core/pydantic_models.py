@@ -142,7 +142,7 @@ class RestRequestSpec(_BaseKeyValidator):
 
 # --- MQTT request spec ---
 class MQTTRequestSpec(_BaseKeyValidator):
-    topic: Optional[str] = None
+    topic: str  # required
     payload: Optional[Union[str, bytes, int, float]] = None
     json: Optional[JSONType] = None  # ty: ignore[incompatible-attribute-override]
     qos: Optional[int] = None
@@ -196,6 +196,7 @@ class MQTTTLSArgs(_BaseKeyValidator):
 
 class MQTTSSLContextArgs(_BaseKeyValidator):
     ca_certs: Optional[str] = None
+    cert_reqs: Optional[str] = None
     certfile: Optional[str] = None
     keyfile: Optional[str] = None
     password: Optional[str] = None

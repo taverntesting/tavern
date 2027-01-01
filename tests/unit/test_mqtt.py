@@ -140,6 +140,23 @@ class TestClient:
             with pytest.raises(exceptions.MQTTError):
                 fake_client.publish("abc", "123")
 
+    def test_unregistered_topic_does_not_raise(self, fake_client):
+        """This is called from paho's network thread, which an error would stop"""
+        message = paho.MQTTMessage(topic=b"other")
+
+        MQTTClient._on_message(fake_client._client, fake_client._userdata, message)
+
+        assert fake_client.message_received("abc", 0) is None
+
+    def test_refused_connection_reason(self, fake_client):
+        """The reason that the broker gave is in the error"""
+        MQTTClient._on_connect(fake_client._client, fake_client._userdata, {}, 5)
+
+        with patch.object(fake_client._client, "loop_start"):
+            with pytest.raises(exceptions.MQTTError, match="not authorised"):
+                with fake_client:
+                    pass
+
 
 class TestTLS:
     def test_missing_cert_gives_error(self):
@@ -164,6 +181,28 @@ class TestTLS:
 
         with pytest.raises(exceptions.MQTTTLSError):
             _handle_tls_args(args)
+
+    @pytest.mark.parametrize("block", ("tls", "ssl_context"))
+    @pytest.mark.parametrize(
+        "args",
+        (
+            {"cert_reqs": "CERT_SOMETIMES"},
+            {"ciphers": "not-a-cipher"},
+            {"certfile": __file__},
+            {"ca_certs": __file__},
+            {"ca_certs": "/does/not/exist"},
+        ),
+    )
+    def test_invalid_args(self, block, args):
+        with pytest.raises(exceptions.MQTTTLSError):
+            MQTTClient(**{"connect": {"host": "localhost"}, block: args})
+
+    def test_only_enable(self):
+        """'enable' turns on TLS without being passed to paho"""
+        with patch("tavern._plugins.mqtt.client.paho.Client.tls_set") as tls_set:
+            MQTTClient(connect={"host": "localhost"}, tls={"enable": True})
+
+        tls_set.assert_called_once_with()
 
 
 @pytest.fixture(name="req")
@@ -191,6 +230,19 @@ class TestRequests:
     def test_correct_format(self, req, includes):
         """All format variables should be present"""
         MQTTRequest(Mock(), req, includes)
+
+    def test_missing_topic(self, req, includes):
+        del req["topic"]
+
+        with pytest.raises(exceptions.MissingKeysError):
+            MQTTRequest(Mock(), req, includes)
+
+    def test_invalid_json(self, req, includes):
+        del req["payload"]
+        req["json"] = {"a": {1, 2}}
+
+        with pytest.raises(exceptions.BadSchemaError, match="to json"):
+            MQTTRequest(Mock(), req, includes)
 
 
 class TestSubscription:

@@ -104,9 +104,11 @@ class MQTTResponse(BaseResponse):
                 # for future in futures:
                 try:
                     messages, topic_warnings = future.result()
+                except exceptions.TavernException:
+                    raise
                 except Exception as e:
                     raise exceptions.ConcurrentError(
-                        "unexpected error getting result from future"
+                        f"unexpected error getting result from future: {e!r}"
                     ) from e
                 else:
                     warnings.extend(topic_warnings)
@@ -194,7 +196,8 @@ class MQTTResponse(BaseResponse):
 
             self.received_messages.append(msg)
 
-            with contextlib.suppress(AttributeError):
+            # A payload which is not text is left as bytes, so it will not match
+            with contextlib.suppress(AttributeError, UnicodeDecodeError):
                 msg.payload = msg.payload.decode("utf8")  # ty: ignore[invalid-assignment]
 
             attach_yaml(
@@ -281,7 +284,7 @@ class _MessageVerifier:
         if self.expect_json_payload:
             try:
                 msg.payload = json.loads(msg.payload)
-            except json.decoder.JSONDecodeError:
+            except (json.decoder.JSONDecodeError, UnicodeDecodeError):
                 addwarning(
                     "Expected a json payload but got '%s'",
                     msg.payload,
