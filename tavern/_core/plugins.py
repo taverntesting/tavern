@@ -382,7 +382,8 @@ def get_expected(
         plugin_expected = p.plugin.get_expected_from_request(
             response_block, test_block_config, sessions[p.name]
         )
-        if plugin_expected:
+        # An empty block is still checked, eg 'grpc_response: {}' expects an OK status
+        if plugin_expected is not None:
             plugin_expected = ResponseVerifier(**plugin_expected)
             plugin_expected.plugin_name = p.name
             return plugin_expected
@@ -418,6 +419,9 @@ def get_verifiers(
         verifiers = []
 
         plugin_expected = expected[p.name]
+        if plugin_expected is None:
+            # eg, 'mqtt_response: []'
+            return verifiers
 
         verifier = p.plugin.verifier_type(
             session,

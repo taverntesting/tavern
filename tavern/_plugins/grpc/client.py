@@ -85,17 +85,20 @@ class GRPCClient:
         # add them to the pool.
         self.pool: DescriptorPool = descriptor_pool.Default()
 
-        if proto_source := _proto_args.get("source"):
-            _generate_proto_import(proto_source)
+        try:
+            if proto_source := _proto_args.get("source"):
+                _generate_proto_import(proto_source)
 
-        if proto_module := _proto_args.get("module"):
-            try:
+            if proto_module := _proto_args.get("module"):
                 _import_grpc_module(proto_module)
-            except (ImportError, ModuleNotFoundError) as e:
-                logger.exception(f"could not import {proto_module}")
-                raise exceptions.GRPCServiceException(
-                    "error importing gRPC modules"
-                ) from e
+        except exceptions.TavernException:
+            raise
+        except Exception as e:
+            # Importing runs the module, eg this is a TypeError if a proto was already defined
+            logger.exception("could not import gRPC modules for %s", _proto_args)
+            raise exceptions.GRPCServiceException(
+                f"error importing gRPC modules: {e}"
+            ) from e
 
     def _register_file_descriptor(
         self,
@@ -120,6 +123,15 @@ class GRPCClient:
             iter([ref_request]), metadata=self._metadata
         )
         for response in ref_response:
+            if response.HasField("error_response"):
+                error = response.error_response
+                if error.error_code == grpc.StatusCode.NOT_FOUND.value[0]:
+                    # call() reports this, with the name of the method as well
+                    logger.debug("%s not found by reflection", service_name)
+                    continue
+                raise exceptions.GRPCServiceException(
+                    f"Unable to get service {service_name} from reflection: {error.error_message}"
+                )
             self._register_file_descriptor(response.file_descriptor_response)
 
     def _get_grpc_service(
@@ -148,7 +160,8 @@ class GRPCClient:
         """Uses the builtin symbol pool to try and find the input and output types for the given method
 
         Args:
-            full_method_name: full RPC name in the form 'pkg.ServiceName/Method'
+            full_method_name: full RPC name in the form 'pkg.ServiceName/Method' or
+                'pkg.ServiceName.Method'
 
         Returns:
             input and output types (class objects) for the RPC
@@ -158,7 +171,7 @@ class GRPCClient:
         """
         logger.debug(f"looking up types for {full_method_name}")
 
-        service, method_name = full_method_name.split("/")
+        service, method_name = full_method_name.replace("/", ".").rsplit(".", 1)
 
         grpc_service = self.pool.FindServiceByName(service)
         method = grpc_service.FindMethodByName(method_name)
@@ -233,7 +246,9 @@ class GRPCClient:
                     exc_info=True,
                 )
 
-            raise exceptions.GRPCRequestException from rpc_error
+            raise exceptions.GRPCRequestException(
+                f"Unable to get service {service} from reflection: {details} (code {code})"
+            ) from rpc_error
 
         return self._get_grpc_service(channel, service, method)
 
@@ -272,7 +287,7 @@ class GRPCClient:
                 request = json_format.ParseDict(dict(body), request)
             except ParseError as e:
                 raise exceptions.GRPCRequestException(
-                    "error creating request from json body"
+                    f"error creating request from json body: {e}"
                 ) from e
 
         logger.debug("Sending request %s", request)

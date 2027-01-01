@@ -6,18 +6,20 @@ import sys
 from collections.abc import Generator, Mapping
 from concurrent import futures
 from typing import Any
+from unittest.mock import patch
 
 import grpc
 import pytest
 from google.protobuf import any_pb2, json_format
 from google.protobuf.empty_pb2 import Empty
 from google.rpc import code_pb2, error_details_pb2, status_pb2
-from grpc_reflection.v1alpha import reflection
+from grpc_reflection.v1alpha import reflection, reflection_pb2
 from grpc_status import rpc_status
 from pytest import MarkGenerator
 
 from tavern._core import exceptions
 from tavern._core.loader import _RegexSearchSentinel
+from tavern._core.plugins import get_expected, get_verifiers
 from tavern._core.pytest.config import TestConfig
 from tavern._plugins.grpc.client import GRPCClient
 from tavern._plugins.grpc.request import GRPCRequest, WrappedFuture
@@ -255,6 +257,91 @@ def test_grpc_string_details_is_error_message(
         else:
             with pytest.raises(exceptions.TestFailError, match="number too small!"):
                 resp.verify(future)
+
+
+@pytest.mark.parametrize("request_id, is_ok", ((2, True), (10000, False)))
+def test_empty_response_block_expects_ok(
+    grpc_client: GRPCClient, includes: TestConfig, request_id: int, is_ok: bool
+):
+    """'grpc_response: {}' still checks the status of the response"""
+    spec = GRPCRequestSpec(
+        test_name="Empty response block",
+        method="SimpleTest",
+        req=test_services_pb2.DummyRequest(request_id=request_id),
+    )
+    stage = {"name": "test", "grpc_response": {}}
+    sessions = {"grpc": grpc_client}
+
+    expected = get_expected(stage, includes, sessions)
+    (verifier,) = get_verifiers(stage, includes, sessions, expected)["grpc"]
+
+    future = _run(grpc_client, includes, spec)
+
+    if is_ok:
+        verifier.verify(future)
+    else:
+        with pytest.raises(exceptions.TestFailError, match="FAILED_PRECONDITION"):
+            verifier.verify(future)
+
+
+def test_unknown_expected_status():
+    with pytest.raises(exceptions.BadSchemaError, match="unknown status code"):
+        _to_grpc_name("NOT_A_STATUS")
+
+
+@pytest.mark.parametrize("separator", ("/", "."))
+def test_get_method_types(grpc_client: GRPCClient, separator: str):
+    request_type, response_type = grpc_client.get_method_types(
+        f"tavern.tests.v1.DummyService{separator}SimpleTest"
+    )
+
+    assert request_type is test_services_pb2.DummyRequest
+    assert response_type is test_services_pb2.DummyResponse
+
+
+def test_error_importing_proto_module(service: int):
+    with pytest.raises(exceptions.GRPCServiceException, match="not_a_module"):
+        GRPCClient(
+            connect={"host": "localhost", "port": service, "secure": False},
+            proto={"module": "not_a_module"},
+        )
+
+
+@pytest.fixture()
+def reflection_client(service: int) -> Generator[GRPCClient, Any, None]:
+    with GRPCClient(
+        connect={"host": "localhost", "port": service, "secure": False},
+        attempt_reflection=True,
+    ) as client:
+        yield client
+
+
+def test_reflection_service_not_found(reflection_client: GRPCClient):
+    """The error names the method which was called"""
+    with pytest.raises(
+        exceptions.GRPCServiceException,
+        match=r"Service not\.a\.Service/Method was not found on host",
+    ):
+        reflection_client.call("not.a.Service/Method")
+
+
+def test_reflection_error(reflection_client: GRPCClient):
+    """Any other reflection error is reported with the message from the server"""
+    response = reflection_pb2.ServerReflectionResponse(
+        error_response=reflection_pb2.ErrorResponse(
+            error_code=grpc.StatusCode.INTERNAL.value[0],
+            error_message="reflection is broken",
+        )
+    )
+
+    with patch(
+        "tavern._plugins.grpc.client.reflection_pb2_grpc.ServerReflectionStub"
+    ) as stub:
+        stub.return_value.ServerReflectionInfo.return_value = iter([response])
+        with pytest.raises(
+            exceptions.GRPCServiceException, match="reflection is broken"
+        ):
+            reflection_client.call("not.a.Service/Method")
 
 
 def pytest_generate_tests(metafunc: MarkGenerator):
