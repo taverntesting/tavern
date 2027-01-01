@@ -164,6 +164,11 @@ class TestInvalidFiles:
             ("test_name: !re_match '('", "Invalid regex"),
             ("test_name: !approx abc", "Could not coerce 'abc'"),
             ("- test_name: a", "should be a mapping"),
+            ("[]", "should be a mapping"),
+            ("0", "should be a mapping"),
+            ("''", "should be a mapping"),
+            ("false", "should be a mapping"),
+            ("{}", "missing 'test_name' or 'stages'"),
         ),
     )
     def test_raises_bad_schema(self, tmp_path, content, match):
@@ -172,6 +177,33 @@ class TestInvalidFiles:
         filename.write_text(content, encoding="utf-8")
 
         with pytest.raises(exceptions.BadSchemaError, match=match):
+            list(
+                YamlFile.collect(
+                    Opener(path=filename, _generate_items=lambda spec: iter(()))
+                )
+            )
+
+    @pytest.mark.parametrize(
+        "value, match",
+        (
+            ("!re_match '('", "Invalid regex"),
+            ("!approx abc", "Could not coerce 'abc'"),
+            ("!include missing.yaml", "not found in include path"),
+            ("!include_raw missing.txt", "not found in include path"),
+            ("!include bad.extension", "Unknown filetype"),
+        ),
+    )
+    def test_invalid_tag_in_included_file(self, tmp_path, value, match):
+        """The error says which file has the mistake, not which file included it"""
+        filename = tmp_path / "test.yaml"
+        filename.write_text("test_name: !include included.yaml", encoding="utf-8")
+        (tmp_path / "included.yaml").write_text(f"a: b\nc: {value}", encoding="utf-8")
+        (tmp_path / "bad.extension").touch()
+
+        with pytest.raises(
+            exceptions.BadSchemaError,
+            match=rf'{match}[^\n]*\n.*included\.yaml", line 2',
+        ):
             list(
                 YamlFile.collect(
                     Opener(path=filename, _generate_items=lambda spec: iter(()))

@@ -186,7 +186,7 @@ def find_include(loader, node) -> str:
             return filename
 
     raise BadSchemaError(
-        f"{loader.construct_scalar(node)} not found in include path: {[str(d) for d in get_include_dirs([loader._root])]}"
+        f"{loader.construct_scalar(node)} not found in include path: {[str(d) for d in get_include_dirs([loader._root])]}\n{node.start_mark}"
     )
 
 
@@ -205,7 +205,7 @@ def construct_include(loader, node: yaml.ScalarNode):
         return resolved_path.read_text(encoding="utf-8")
 
     raise BadSchemaError(
-        f"Unknown filetype '{filename}' (included files must be in YAML, JSON, or GraphQL format with extensions .yaml, .yml, .json, or .graphql)"
+        f"Unknown filetype '{filename}' (included files must be in YAML, JSON, or GraphQL format with extensions .yaml, .yml, .json, or .graphql)\n{node.start_mark}"
     )
 
 
@@ -218,7 +218,7 @@ def construct_include_raw(loader, node: yaml.ScalarNode):
     resolved_path = pathlib.Path(filename)
 
     if not resolved_path.exists():
-        raise BadSchemaError(f"Include file not found: '{filename}'")
+        raise BadSchemaError(f"Include file not found: '{filename}'\n{node.start_mark}")
 
     return resolved_path.read_text(encoding="utf-8")
 
@@ -315,7 +315,7 @@ class RegexSentinel(TypeSentinel):
             return cls(re.compile(node.value))
         except (re.error, TypeError) as e:
             raise BadSchemaError(
-                f"Invalid regex '{node.value}' for {node.tag}: {e}"
+                f"Invalid regex '{node.value}' for {node.tag}: {e}\n{node.start_mark}"
             ) from e
 
 
@@ -474,7 +474,7 @@ class ApproxSentinel(yaml.YAMLObject):
         try:
             val = float(node.value)
         except (ValueError, TypeError) as e:
-            msg = f"Could not coerce '{node.value}' to a float for use with !approx"
+            msg = f"Could not coerce '{node.value}' to a float for use with !approx\n{node.start_mark}"
             logger.error(msg)
             raise BadSchemaError(msg) from e
         else:

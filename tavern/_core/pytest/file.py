@@ -457,7 +457,7 @@ class YamlFile(pytest.File):
         defaults_doc = None
 
         for document_idx, test_spec in enumerate(all_tests):
-            if not test_spec:
+            if test_spec is None:
                 logger.warning("Empty document in input file '%s'", self.path)
                 continue
 
