@@ -1,0 +1,227 @@
+is_defaults: True
+marks:
+  - starlark_control_flow
+
+---
+# Tests for using a gRPC response from Starlark. These need the 'scriptable' extra and
+# the --tavern-experimental-starlark-pipeline flag.
+
+test_name: Test control_flow can read the body of a grpc response
+
+includes:
+  - !include common.yaml
+
+grpc: &grpc_spec
+  connect:
+    host: "{grpc_host}"
+    port: !int "{grpc_port}"
+    timeout: 3
+  proto:
+    module: helloworld_v1_precompiled_pb2_grpc
+
+stages:
+  - id: say_hello
+    name: Say hello
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: "John"
+    grpc_response:
+      status: "OK"
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  resp = run_stage("say_hello")
+
+  if resp.status != "OK":
+      fail("unexpected status: " + resp.status)
+  if resp.error_message != "":
+      fail("unexpected error message: " + resp.error_message)
+  if resp.details != []:
+      fail("unexpected details: " + str(resp.details))
+  if resp.body["message"] != "Hello, John!":
+      fail("unexpected body: " + str(resp.body))
+
+---
+test_name: Test control_flow can run a grpc stage which is only defined in an include
+
+includes:
+  - !include common.yaml
+  - name: included grpc stages
+    description: a grpc stage which is not in the 'stages' of the test
+    stages:
+      - id: say_hello_included
+        name: Say hello
+        grpc_request:
+          service: helloworld.v1.Greeter/SayHello
+          body:
+            name: "John"
+        grpc_response:
+          status: "OK"
+
+grpc: *grpc_spec
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  resp = run_stage("say_hello_included")
+
+  if resp.body["message"] != "Hello, John!":
+      fail("unexpected body: " + str(resp.body))
+
+---
+test_name: Test control_flow can read the status and details of a grpc error response
+
+includes:
+  - !include common.yaml
+
+grpc: *grpc_spec
+
+stages:
+  - id: say_hello_to_nobody
+    name: Say hello to nobody
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: ""
+    grpc_response:
+      status: "INVALID_ARGUMENT"
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  resp = run_stage("say_hello_to_nobody")
+
+  if resp.status != "INVALID_ARGUMENT":
+      fail("unexpected status: " + resp.status)
+  if resp.error_message != "no name given":
+      fail("unexpected error message: " + resp.error_message)
+  if resp.body != None:
+      fail("unexpected body: " + str(resp.body))
+
+  detail = resp.details[0]
+  if detail["@type"] != "type.googleapis.com/google.rpc.BadRequest":
+      fail("unexpected detail type: " + detail["@type"])
+  if detail["field_violations"][0]["field"] != "name":
+      fail("unexpected detail: " + str(detail))
+
+---
+test_name: Test control_flow can read the grpc response of a stage which failed
+
+includes:
+  - !include common.yaml
+
+grpc: *grpc_spec
+
+stages:
+  # The server responds with INVALID_ARGUMENT, so this fails
+  - id: say_hello_to_nobody
+    name: Say hello to nobody
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: ""
+    grpc_response:
+      status: "OK"
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  resp = run_stage("say_hello_to_nobody", continue_on_fail=True)
+
+  if not resp.failed:
+      fail("expected the stage to fail")
+  if resp.status != "INVALID_ARGUMENT" or resp.error_message != "no name given":
+      fail("unexpected response: " + resp.status + " " + resp.error_message)
+
+---
+test_name: Test control_flow can read the status if the grpc server cannot be reached
+
+grpc:
+  connect:
+    # Nothing is listening on this port
+    host: localhost
+    port: 1
+    timeout: 3
+  proto:
+    module: helloworld_v1_precompiled_pb2_grpc
+
+stages:
+  - id: say_hello
+    name: Say hello
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: "John"
+    grpc_response:
+      status: "OK"
+
+control_flow: |
+  load("@tavern_helpers.star", "run_stage")
+
+  resp = run_stage("say_hello", continue_on_fail=True)
+
+  if not resp.failed:
+      fail("expected the stage to fail")
+  if resp.status != "UNAVAILABLE":
+      fail("unexpected status: " + resp.status)
+
+---
+test_name: Test 'fail_if' which is false on a grpc response
+
+includes:
+  - !include common.yaml
+
+grpc: *grpc_spec
+
+stages:
+  - name: Say hello
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: "John"
+    grpc_response:
+      status: "OK"
+    fail_if: response.status != "OK" or response.body["message"] != "Hello, John!"
+
+---
+test_name: Test 'fail_if' which is true on a grpc response fails the test
+
+_xfail: run
+
+includes:
+  - !include common.yaml
+
+grpc: *grpc_spec
+
+stages:
+  - name: Say hello
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: "John"
+    grpc_response:
+      status: "OK"
+    fail_if: response.body["message"] == "Hello, John!"
+
+---
+test_name: Test 'retry_until' can use the status of a grpc response
+
+includes:
+  - !include common.yaml
+
+grpc: *grpc_spec
+
+stages:
+  # The response block never matches, so the stage fails and 'retry_until' is consulted
+  - name: Say hello to nobody
+    grpc_request:
+      service: helloworld.v1.Greeter/SayHello
+      body:
+        name: ""
+    grpc_response:
+      status: "OK"
+    max_retries: 2
+    delay_after: 0.1
+    retry_until: response.status == "INVALID_ARGUMENT" and response.error_message == "no name given"

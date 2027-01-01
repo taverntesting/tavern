@@ -152,19 +152,22 @@ def retry(stage: Mapping, test_block_config: TestConfig) -> Callable:
                             )
 
                             if retry_until:
-                                raise exceptions.TestFailError(
+                                error = exceptions.TestFailError(
                                     "Test '{}' failed: stage did not succeed and 'retry_until' was never true in {} retries: {}".format(
                                         stage["name"], max_retries, retry_until
                                     )
-                                ) from e
+                                )
                             elif isinstance(e, exceptions.TestFailError):
                                 raise
                             else:
-                                raise exceptions.TestFailError(
+                                error = exceptions.TestFailError(
                                     "Test '{}' failed: stage did not succeed in {} retries.".format(
                                         stage["name"], max_retries
                                     )
-                                ) from e
+                                )
+
+                            error.response = e.response
+                            raise error from e
                     else:
                         break
 

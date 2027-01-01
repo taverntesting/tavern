@@ -21,6 +21,11 @@ addopts = [
     "-p", "no:logging",
     "--tb=short",
     "--color=yes",
+    # These need the experimental starlark flag, so are run separately
+    "-m", "not starlark_control_flow",
+]
+markers = [
+    "starlark_control_flow: starlark control flow tests",
 ]
 norecursedirs = [
     "tavern_mqtt_example"

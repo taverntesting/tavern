@@ -430,6 +430,16 @@ class TestFailIf:
         with pytest.raises(exceptions.EvalError):
             _run_stage(stage, test_block_config, _mock_response({"status": "FAILED"}))
 
+    def test_broken_expression_keeps_the_response(self, stage, test_block_config):
+        """A script using 'continue_on_fail' can still read the response"""
+        stage["fail_if"] = "response.body['missing'] == 'FAILED'"
+        response = _mock_response({"status": "SUCCESS"})
+
+        with pytest.raises(exceptions.EvalError) as exc_info:
+            _run_stage(stage, test_block_config, response)
+
+        assert exc_info.value.response is response
+
     def test_must_be_a_string(self, stage, test_block_config):
         stage["fail_if"] = True
 

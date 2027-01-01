@@ -56,7 +56,7 @@ TAVERN_INTEGRATION_ALLOW_COLLECT=1 TEST_HOST=http://localhost:5003 SECOND_URL_PA
 ```
 
 The tox integration envs need Docker; they spin up example servers via `docker compose` and run the real
-`.tavern.yaml` files against them. `py3-generic` includes the starlark tests:
+`.tavern.yaml` files against them. `py3-generic` and `py3-grpc` include starlark tests:
 
 ```bash
 uv run tox -c tox-integration.ini -e py3-generic     # tests/integration
@@ -69,8 +69,9 @@ pre-PR check.
 `example/custom_backend` has its own bats-based `run_tests.sh` exercising third-party plugin loading.
 
 Releases: `./scripts/bump.bash <new-version> --tag-message "..."` (runs `uv version`, which updates
-`[project] version` in `pyproject.toml` and re-locks, then commits, tags and regenerates CHANGELOG)
-then `gh release create <new-version> --notes-from-tag`. Publishing the GitHub release runs
+`[project] version` in `pyproject.toml` and re-locks, then commits, tags and regenerates CHANGELOG),
+push the commit and tag (the script prints the command, or pass `--push`), then
+`gh release create <new-version> --notes-from-tag`. Publishing the GitHub release runs
 `.github/workflows/release.yml`, which uploads to PyPI once the `pypi` environment deployment is approved.
 The version literal lives only in `pyproject.toml`; `tavern.__version__` reads it back from the installed
 package metadata.
@@ -115,7 +116,7 @@ validation time.
 ### YAML loading and formatting
 
 `_core/loader.py` defines a custom `IncludeLoader` with source-line tracking (used for error reporting)
-and all the special tags: type sentinels for response matching (`!anyint`, `!anystr`, `!anything`,
+and the special tags, including type sentinels for response matching (`!anyint`, `!anystr`, `!anything`,
 `!re_match`/`!re_search`/`!re_fullmatch`, `!approx`), conversion tokens for requests (`!int`, `!bool`,
 `!raw`), and include tags (`!include`, `!force_format_include`, `!force_original_structure`).
 
@@ -145,6 +146,7 @@ merged in (`_core/schema/files.py`). `tests.schema.yaml` is the older pykwalify 
 - Tests: unit tests in `tests/unit/` (pytest, Python). Anything that depends on the YAML format or needs a
   live server gets an integration test — add a flask endpoint in `tests/integration/server.py` and a
   `test_*.tavern.yaml` beside it.
-- Generated protobuf files (`*_pb2.py`, `*_pb2.pyi`, `*_pb2_grpc.py`) are checked in and excluded from
-  ruff/ty; regenerate with `example/grpc/regenerate.sh` rather than editing them.
+- Generated protobuf files (`*_pb2.py`, `*_pb2.pyi`, `*_pb2_grpc.py`) are excluded from ruff/ty; regenerate
+  them rather than editing them. `test_services_pb2*` and `helloworld_v1_precompiled_pb2*` are checked in; for
+  the latter, run `regenerate.sh` from `example/grpc`. The Docker build generates the v2 and v3 example stubs.
 - New config belongs in `pyproject.toml` or the existing file for that tool, not in new dotfiles.

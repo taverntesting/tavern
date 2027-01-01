@@ -35,6 +35,15 @@ def get_grpc_args(rspec: dict, test_block_config: TestConfig) -> dict:
 
 @dataclasses.dataclass
 class WrappedFuture:
+    """The result of running a GRPCRequest
+
+    Attributes:
+        response: the call to the server. It is not necessarily finished - getting the status
+            or the result from it waits for the server to respond
+        service_name: full name of the method that was called, e.g.
+            'helloworld.v1.Greeter/SayHello'. Used to look up the type of the response message
+    """
+
     response: GRPCCallFuture
     service_name: str
 
