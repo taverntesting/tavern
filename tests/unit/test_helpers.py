@@ -17,6 +17,7 @@ from tavern._core.schema.extensions import validate_file_spec
 from tavern._core.strict_util import (
     StrictLevel,
     StrictSetting,
+    valid_keys,
     validate_and_parse_option,
 )
 from tavern.core import run
@@ -125,6 +126,25 @@ class TestRunAlone:
             )
 
         assert pmock.called
+
+    @pytest.mark.parametrize(
+        "strict, expected",
+        (
+            (True, [f"{key}:on" for key in valid_keys]),
+            ("headers:on", ["headers:on"]),
+            (["json:off", "headers:on"], ["json:off", "headers:on"]),
+        ),
+    )
+    def test_strict_args(self, strict, expected):
+        """pytest only accepts strings, which have to be valid strict options"""
+        with patch("tavern.core.pytest.main") as pmock:
+            run("abc", tavern_strict=strict)
+
+        args = pmock.call_args.kwargs["args"]
+        start = args.index("--tavern-strict") + 1
+        options = args[start : start + len(expected)]
+        assert sorted(options) == sorted(expected)
+        StrictLevel.from_options(options)
 
     def test_extra_args(self):
         with pytest.raises(TypeError):

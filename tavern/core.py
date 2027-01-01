@@ -6,6 +6,7 @@ from pytest import ExitCode
 
 from tavern._core import exceptions
 from tavern._core.schema.files import wrapfile
+from tavern._core.strict_util import valid_keys
 
 
 def _get_or_wrap_global_cfg(stack: ExitStack, tavern_global_cfg: dict | str) -> str:
@@ -46,7 +47,7 @@ def run(  # noqa: PLR0917  # public API - keep args positional
     tavern_mqtt_backend: str | None = None,
     tavern_http_backend: str | None = None,
     tavern_grpc_backend: str | None = None,
-    tavern_strict: bool | None = None,
+    tavern_strict: bool | str | list[str] | None = None,
     pytest_args: list | None = None,
 ) -> ExitCode | int:
     """Run all tests contained in a file using pytest.main()
@@ -60,7 +61,8 @@ def run(  # noqa: PLR0917  # public API - keep args positional
             specified, use tavern-http
         tavern_grpc_backend: name of GRPC plugin to use. If not
             specified, use tavern-grpc
-        tavern_strict: Strictness of checking for responses.
+        tavern_strict: Strictness of checking for responses, either True to be
+            strict about everything or one or more options such as 'headers:on'.
             See documentation for details
         pytest_args: List of extra arguments to pass directly
             to Pytest as if they were command line arguments
@@ -79,7 +81,11 @@ def run(  # noqa: PLR0917  # public API - keep args positional
     if tavern_grpc_backend:
         pytest_args += ["--tavern-grpc-backend", tavern_grpc_backend]
     if tavern_strict:
-        pytest_args += ["--tavern-strict", tavern_strict]
+        if tavern_strict is True:
+            tavern_strict = [f"{key}:on" for key in valid_keys]
+        elif not isinstance(tavern_strict, list):
+            tavern_strict = [tavern_strict]
+        pytest_args += ["--tavern-strict", *tavern_strict]
 
     with ExitStack() as stack:
         if tavern_global_cfg:

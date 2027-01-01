@@ -72,7 +72,9 @@ def _validate_one_extension(input_value: Mapping) -> None:
     try:
         import_ext_function(input_value["function"])
     except Exception as e:
-        raise BadSchemaError("Couldn't load {}".format(input_value["function"])) from e
+        raise BadSchemaError(
+            "Couldn't load {}: {}".format(input_value["function"], e)
+        ) from e
 
     extra_args = input_value.get("extra_args")
     extra_kwargs = input_value.get("extra_kwargs")
@@ -81,7 +83,9 @@ def _validate_one_extension(input_value: Mapping) -> None:
         raise BadSchemaError(f"Expected a list of extra_args, got {type(extra_args)}")
 
     if extra_kwargs and not isinstance(extra_kwargs, dict):
-        raise BadSchemaError(f"Expected a dict of extra_kwargs, got {type(extra_args)}")
+        raise BadSchemaError(
+            f"Expected a dict of extra_kwargs, got {type(extra_kwargs)}"
+        )
 
 
 def validate_extensions(value, rule_obj, path) -> bool:
@@ -322,7 +326,7 @@ def check_strict_key(value: Union[list, bool], rule_obj, path) -> bool:
             # Reuse validation here
             StrictLevel.from_options(value)
         except exceptions.InvalidConfigurationException as e:
-            raise BadSchemaError from e
+            raise BadSchemaError(str(e)) from e
 
     # Might be a bool as well, in which case it's processed further down the line - no validation required
 
@@ -446,7 +450,7 @@ def retry_variable(value: int, rule_obj, path) -> bool:
 
     if isinstance(value, int):
         if value < 0:
-            raise BadSchemaError("max_retries must be greater than 0")
+            raise BadSchemaError(f"max_retries must not be negative, but got {value}")
 
     return True
 

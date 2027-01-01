@@ -122,14 +122,14 @@ class _PluginCache:
             test_block_config: available config for test
 
         Raises:
-            exceptions.MissingSettingsError: invalid entry points set
+            exceptions.PluginLoadError: if there was not exactly one valid plugin for each
+                backend
 
         Returns:
             Loaded plugins, can be a class or a module
         """
 
         plugins = []
-        discovered_plugins: dict[str, list[str]] = {}
 
         def is_plugin_backend_enabled(
             current_backend: str, ext: stevedore.extension.Extension
@@ -137,7 +137,6 @@ class _PluginCache:
             """Checks if a plugin backend is enabled based on configuration.
 
             If no specific backend is configured, defaults to enabled.
-            Adds enabled plugins to discovered_plugins tracking dictionary.
 
             Args:
                 current_backend: The backend being checked (e.g. 'http', 'mqtt')
@@ -159,14 +158,9 @@ class _PluginCache:
                     f"Is {current_backend} for {ext.name} enabled? {is_enabled}"
                 )
 
-            if is_enabled:
-                if current_backend not in discovered_plugins:
-                    discovered_plugins[current_backend] = []
-                discovered_plugins[current_backend].append(ext.name)
-
             return is_enabled
 
-        for backend in test_block_config.tavern_internal.backends.keys():
+        for backend, configured in test_block_config.tavern_internal.backends.items():
             logger.debug("loading backend for %s", backend)
 
             namespace = f"tavern_{backend}"
@@ -178,6 +172,13 @@ class _PluginCache:
                 on_load_failure_callback=plugin_load_error,
             )
             manager.propagate_map_exceptions = True
+
+            # Checked before calling 'map', which raises its own error if there are none
+            if len(manager.extensions) != 1:
+                raise exceptions.PluginLoadError(
+                    f"Expected exactly one plugin for the '{backend}' backend (configured to use: {configured or 'any'}) "
+                    f"but got {[ext.name for ext in manager.extensions]}"
+                )
 
             validation_results = manager.map(is_valid_reqresp_plugin)
             invalid_plugins = [
@@ -194,18 +195,7 @@ class _PluginCache:
                     f"has_multiple_responses"
                 )
 
-            if len(manager.extensions) != 1:
-                raise exceptions.MissingSettingsError(
-                    f"Expected exactly one entrypoint in 'tavern-{backend}' namespace but got {len(manager.extensions)}"
-                )
-
             plugins.extend(manager.extensions)
-
-        for plugin, enabled in discovered_plugins.items():
-            if len(enabled) > 1:
-                raise exceptions.PluginLoadError(
-                    f"Multiple plugins enabled for '{plugin}' backend: {enabled}"
-                )
 
         return plugins  # ty: ignore[invalid-explicit-return]
 
@@ -287,7 +277,7 @@ def get_request_type(
 
     if len(set(keys) & set(stage)) > 1:
         raise exceptions.DuplicateKeysError(
-            f"Can only specify 1 request type but got {set(keys)}"
+            f"Can only specify 1 request type but got {set(keys) & set(stage)}"
         )
     elif not list(set(keys) & set(stage)):
         raise exceptions.MissingKeysError(
