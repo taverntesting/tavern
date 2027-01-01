@@ -130,7 +130,10 @@ def _attempt_find_include(to_format: str, box_vars: box.Box) -> str | None:
             "Conversion specifier '%s' will be ignored for %s", format_spec, to_format
         )
 
-    would_replace = formatter.get_field(field_name, [], box_vars)[0]
+    try:
+        would_replace = formatter.get_field(field_name, [], box_vars)[0]
+    except (KeyError, IndexError) as e:
+        raise exceptions.MissingFormatError(field_name) from e
 
     if conversion is None:
         return would_replace
@@ -195,7 +198,12 @@ def format_keys[T: (str, dict, list, tuple)](
     elif isinstance(val, TypeConvertToken):
         logger.debug("Got type convert token '%s'", val)
         if isinstance(val, ForceIncludeToken):
-            return _attempt_find_include(val.value, box_vars)
+            try:
+                return _attempt_find_include(val.value, box_vars)
+            except exceptions.MissingFormatError:
+                if not dangerously_ignore_string_format_errors:
+                    raise
+                return val.value
         elif isinstance(val.constructor, tuple):
             raise exceptions.BadSchemaError(
                 f"Can not use {val.yaml_tag} for formatting as it has multiple possible constructors"
