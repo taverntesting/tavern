@@ -31,8 +31,7 @@ def test_parametrized_items_have_unique_allure_history_ids(pytester):
     pytester.makefile(".tavern.yaml", test_param=PARAMETRIZED_TEST)
     allure_dir = pytester.path / "allure"
 
-    # In a subprocess because running a tavern test patches the yaml parser globally
-    # (see https://github.com/taverntesting/tavern/issues/825)
+    # In a subprocess because tavern caches the plugins it has loaded globally
     result = pytester.runpytest_subprocess("--alluredir", str(allure_dir))
     result.assert_outcomes(failed=2)
 

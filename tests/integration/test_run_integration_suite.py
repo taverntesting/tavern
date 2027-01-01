@@ -1,9 +1,8 @@
 """Runs the test_*.tavern.yaml files in this directory against the Flask server
 from server.py, started in a background thread — no docker compose needed.
 
-Each yaml file runs in a pytest subprocess because tavern patches the yaml
-parser globally when it runs (see https://github.com/taverntesting/tavern/issues/825,
-and the same pattern in tests/unit/test_allure.py).
+Each yaml file runs in a pytest subprocess because tavern caches the plugins it
+has loaded globally (see the same pattern in tests/unit/test_allure.py).
 
 tox-integration.ini's generic/noextra envs instead run the yaml files directly
 against the docker compose server (exercising the tavern-ci and tavern.core.run

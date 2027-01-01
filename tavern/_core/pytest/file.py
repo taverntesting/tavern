@@ -7,7 +7,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from typing import Any, Union
 
 import pytest
-import yaml.parser
+import yaml
 from box import Box
 from pytest import Mark
 
@@ -451,15 +451,20 @@ class YamlFile(pytest.File):
                     Loader=IncludeLoader,  # ty: ignore[invalid-argument-type]
                 )
             )
-        except yaml.parser.ParserError as e:
-            raise exceptions.BadSchemaError from e
+        except yaml.YAMLError as e:
+            raise exceptions.BadSchemaError(f"Error loading '{self.path}': {e}") from e
 
         defaults_doc = None
 
         for document_idx, test_spec in enumerate(all_tests):
-            if not test_spec:
+            if test_spec is None:
                 logger.warning("Empty document in input file '%s'", self.path)
                 continue
+
+            if not isinstance(test_spec, dict):
+                raise exceptions.BadSchemaError(
+                    f"Document {document_idx + 1} in '{self.path}' should be a mapping, but it was a {type(test_spec)}"
+                )
 
             # Check for explicit defaults marker and validate position
             is_defaults: bool = test_spec.pop("is_defaults", False)

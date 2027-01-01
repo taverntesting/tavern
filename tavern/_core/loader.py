@@ -131,6 +131,16 @@ class IncludeLoader(
     env_path_list: Optional[list] = None
     env_var_name = "TAVERN_INCLUDE"
 
+    def process_empty_scalar(self, mark):
+        # A whole document can be empty, eg if there is a '---' at the end of the file
+        if self.state == self.parse_document_content:
+            return super().process_empty_scalar(mark)
+
+        location = f"{mark.name}:{mark.line + 1:d} - column {mark.column + 1:d}"
+        raise BadSchemaError(
+            f"Error at {location} - cannot define an empty value in test - either give it a value or explicitly set it to None"
+        )
+
 
 def get_include_dirs(loader_list: list[str]) -> Iterable[str]:
     """Get the list of directories to search for include files.
@@ -176,7 +186,7 @@ def find_include(loader, node) -> str:
             return filename
 
     raise BadSchemaError(
-        f"{loader.construct_scalar(node)} not found in include path: {[str(d) for d in get_include_dirs([loader._root])]}"
+        f"{loader.construct_scalar(node)} not found in include path: {[str(d) for d in get_include_dirs([loader._root])]}\n{node.start_mark}"
     )
 
 
@@ -195,7 +205,7 @@ def construct_include(loader, node: yaml.ScalarNode):
         return resolved_path.read_text(encoding="utf-8")
 
     raise BadSchemaError(
-        f"Unknown filetype '{filename}' (included files must be in YAML, JSON, or GraphQL format with extensions .yaml, .yml, .json, or .graphql)"
+        f"Unknown filetype '{filename}' (included files must be in YAML, JSON, or GraphQL format with extensions .yaml, .yml, .json, or .graphql)\n{node.start_mark}"
     )
 
 
@@ -208,7 +218,7 @@ def construct_include_raw(loader, node: yaml.ScalarNode):
     resolved_path = pathlib.Path(filename)
 
     if not resolved_path.exists():
-        raise BadSchemaError(f"Include file not found: '{filename}'")
+        raise BadSchemaError(f"Include file not found: '{filename}'\n{node.start_mark}")
 
     return resolved_path.read_text(encoding="utf-8")
 
@@ -301,7 +311,12 @@ class RegexSentinel(TypeSentinel):
 
     @classmethod
     def from_yaml(cls, loader, node) -> "RegexSentinel":
-        return cls(re.compile(node.value))
+        try:
+            return cls(re.compile(node.value))
+        except (re.error, TypeError) as e:
+            raise BadSchemaError(
+                f"Invalid regex '{node.value}' for {node.tag}: {e}\n{node.start_mark}"
+            ) from e
 
 
 class _RegexMatchSentinel(RegexSentinel):
@@ -459,11 +474,9 @@ class ApproxSentinel(yaml.YAMLObject):
         try:
             val = float(node.value)
         except (ValueError, TypeError) as e:
-            logger.error(
-                "Could not coerce '%s' to a float for use with !approx",
-                type(node.value),
-            )
-            raise BadSchemaError from e
+            msg = f"Could not coerce '{node.value}' to a float for use with !approx\n{node.start_mark}"
+            logger.error(msg)
+            raise BadSchemaError(msg) from e
         else:
             return pytest.approx(val)
 
@@ -489,21 +502,23 @@ def load_single_document_yaml(filename: str | os.PathLike) -> dict:
         content of file
 
     Raises:
+        BadSchemaError: If the file was not valid yaml
         UnexpectedDocumentsError: If more than one document was in the file
     """
 
     with open(filename, encoding="utf-8") as fileobj:
         try:
             contents = yaml.load(fileobj, Loader=IncludeLoader)  # noqa  # ty: ignore[invalid-argument-type]
-        except ComposerError as e:
-            msg = "Expected only one document in this file but found multiple"
-            raise exceptions.UnexpectedDocumentsError(msg) from e
+        except yaml.YAMLError as e:
+            # The same class is used for other mistakes, such as an undefined alias
+            if (
+                isinstance(e, ComposerError)
+                and e.context == "expected a single document in the stream"
+            ):
+                raise exceptions.UnexpectedDocumentsError(
+                    f"Expected only one document in '{filename}' but found multiple"
+                ) from e
+
+            raise BadSchemaError(f"Error loading '{filename}': {e}") from e
 
     return contents
-
-
-def error_on_empty_scalar(self, mark):
-    location = f"{mark.name:s}:{mark.line:d} - column {mark.column:d}"
-    error = f"Error at {location} - cannot define an empty value in test - either give it a value or explicitly set it to None"
-
-    raise exceptions.BadSchemaError(error)
