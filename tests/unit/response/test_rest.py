@@ -115,7 +115,7 @@ class TestSave:
 
     @pytest.mark.parametrize("save_from", ("json", "headers", "redirect_query_params"))
     def test_bad_save(self, save_from, example_response, includes):
-        example_response["save"] = {save_from: {"abc": "123"}}
+        example_response["save"] = {save_from: {"abc": "missing"}}
 
         r = RestResponse(Mock(), "Test 1", example_response, includes)
 
@@ -175,6 +175,30 @@ class TestSave:
         )
 
         assert saved == {"nothing": None}
+
+        assert not r.errors
+
+    @pytest.mark.parametrize(
+        "body, query, value",
+        (
+            ([], "length(@)", 0),
+            ([], "[*].id", []),
+            ([], "@", []),
+            ({}, "@", {}),
+            (0, "@", 0),
+            ("", "@", ""),
+            (False, "@", False),
+        ),
+    )
+    def test_save_from_empty_json(self, body, query, value, example_response, includes):
+        """An empty list or object is a json body too"""
+        example_response["save"] = {"json": {"saved": query}}
+
+        r = RestResponse(Mock(), "Test 1", example_response, includes)
+
+        saved = r.maybe_get_save_values_from_save_block("json", body)
+
+        assert saved == {"saved": value}
 
         assert not r.errors
 
@@ -374,6 +398,25 @@ class TestFull:
         saved = r.verify(FakeResponse())
 
         assert saved == {"test_code": example_response["json"]["code"]}
+
+    def test_save_without_json_body(self, example_response, includes):
+        """It is an error if json should be saved from a response without any"""
+        del example_response["json"]
+        example_response["save"] = {"json": {"test_code": "code"}}
+        r = RestResponse(Mock(), "Test 1", example_response, includes)
+
+        class FakeResponse:
+            headers = example_response["headers"]
+            content = b"<h1>Try again later</h1>"
+            text = "<h1>Try again later</h1>"
+
+            def json(self):
+                raise ValueError("no json")
+
+            status_code = example_response["status_code"]
+
+        with pytest.raises(exceptions.TestFailError, match="No json in response"):
+            r.verify(FakeResponse())
 
     def test_incorrect_status_code(self, example_response, includes):
         """Test full verification + return saved values"""
