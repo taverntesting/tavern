@@ -112,7 +112,9 @@ class StarlarkPipelineRunner:
             ast = starlark.parse(self.test_path, script, dialect=dialect)
         except starlark.StarlarkError as e:
             logger.error("Failed to parse starlark script: %s", e)
-            raise ValueError("Failed to parse starlark script") from e
+            raise exceptions.BadSchemaError(
+                f"Failed to parse starlark script: {e}"
+            ) from e
 
         def load(filename: str) -> starlark.FrozenModule:
             """Implements the 'load' function in starlark. Currently only supports loading tavern helpers."""
@@ -129,14 +131,14 @@ class StarlarkPipelineRunner:
             starlark.eval(module, ast, self.globals, starlark.FileLoader(load))
         except starlark.StarlarkError as e:
             logger.error("Error evaluating starlark script: %s", e)
-            python_error = self._python_error
-            if python_error is not None:
-                exc = exceptions.StarlarkError("Error evaluating starlark script")
-                exc.stage = python_error.stage  # ty: ignore[missing-attribute]
-                raise python_error from exc
-            else:
-                exc = exceptions.StarlarkError("Error evaluating starlark script")
-                raise exc from e
+            if self._python_error is None:
+                raise exceptions.StarlarkError(
+                    f"Error evaluating starlark script: {e}"
+                ) from e
+
+        if self._python_error is not None:
+            # Raised without a 'from', which would replace the original cause of the error
+            raise self._python_error
 
         return None
 
@@ -288,7 +290,7 @@ class StarlarkPipelineRunner:
             stage_ = self._stage_registry.get_stage(stage_id_)
             if stage_ is None:
                 raise exceptions.StarlarkError(
-                    f"Stage with id '{stage_id_}' not found (had {list(self._stage_registry.get_all_stages().keys())}"
+                    f"Stage with id '{stage_id_}' not found (had {list(self._stage_registry.get_all_stages().keys())})"
                 )
 
             stage_response = self._run_stage(stage_, continue_on_fail, extra_vars)

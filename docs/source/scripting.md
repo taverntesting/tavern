@@ -654,11 +654,8 @@ The `if` key works with any backend, as it only sees test variables.
 
 ### Error Messages
 
-Starlark error messages can be unhelpful when debugging failures. Error context may be limited, showing:
-
-- `"Error evaluating starlark script"` without detailed stack traces
-- `"Stage with id '<id>' not found"` without listing available stages
-- Python exceptions wrapped without full traceback information
+Starlark error messages can be unhelpful when debugging failures, as Python exceptions may be wrapped without full
+traceback information.
 
 **Tips for debugging:**
 
