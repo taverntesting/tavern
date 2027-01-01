@@ -32,6 +32,7 @@ def get_file_arguments(file_args: dict, test_block_config: TestConfig) -> dict:
 
     # Note: Not actually using the opened files
     gql_file_vars = {}
+    used_names = set()
     with ExitStack() as stack:
         for var_name, file_path_or_long_format in file_args.items():
             file_spec, form_field_name, resolved_file_path = guess_filespec(
@@ -40,10 +41,11 @@ def get_file_arguments(file_args: dict, test_block_config: TestConfig) -> dict:
             if form_field_name is None:
                 form_field_name = var_name
 
-            if form_field_name in gql_file_vars:
+            if form_field_name in used_names:
                 raise exceptions.BadSchemaError(
                     f"Cannot upload multiple files with the same name '{form_field_name}'"
                 )
+            used_names.add(form_field_name)
 
             gql_file_var = FileVar(
                 f=resolved_file_path,
@@ -173,9 +175,13 @@ class GraphQLRequest(BaseRequest):
         except gql.transport.exceptions.TransportQueryError as e:
             logger.debug("graphql error while making request: %s", e)
             return GraphQLResponseLike(result=e)
+        except exceptions.TavernException:
+            raise
         except Exception as e:
             logger.exception("Error executing GraphQL request")
-            raise exceptions.TavernException(f"GraphQL request failed: {e}") from e
+            raise exceptions.GraphQLRequestException(
+                f"GraphQL request failed: {e}"
+            ) from e
 
     @cached_property
     def is_subscription_query(self) -> bool:

@@ -141,9 +141,12 @@ class GraphQLClient:
             self._threaded_async_loop.run_coroutine(_close_subscriptions(), timeout=5.0)
         except TimeoutError:
             logger.warning("Timed out waiting for subscriptions to close")
-
-        # Join the thread with a timeout to prevent indefinite blocking
-        self._threaded_async_loop.__exit__(exc_type, exc_val, exc_tb)
+        except Exception:
+            # An error from here would replace the one from the test
+            logger.warning("Error closing subscriptions", exc_info=True)
+        finally:
+            # Join the thread with a timeout to prevent indefinite blocking
+            self._threaded_async_loop.__exit__(exc_type, exc_val, exc_tb)
 
     def make_request(
         self,
