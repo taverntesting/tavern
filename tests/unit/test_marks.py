@@ -63,6 +63,14 @@ from tavern._core.pytest.file import _ast_node_to_literal, _format_test_marks
             ([pytest.mark.parametrize("a,b", [(1, 2), (3, 4)])], []),
         ),
         (
+            ["parametrize('a,b', [(-1,+2.5), (+3,-4.5)])"],
+            ([pytest.mark.parametrize("a,b", [(-1, 2.5), (3, -4.5)])], []),
+        ),
+        (
+            ["slow(-1, offset=+0.5)"],
+            ([pytest.mark.slow(-1, offset=0.5)], []),
+        ),
+        (
             ["skip", "slow", 'usefixtures("db")'],
             (
                 [
@@ -87,6 +95,8 @@ def test_format_test_marks(marks, expected):
         ["invalid(mark)"],  # nonexistent mark name
         ["xdist_group('unclosed)"],  # Invalid string literal
         ["xdist_group(missing_quote)"],  # Invalid arg format
+        ["slow(-'text')"],  # Invalid signed literal
+        ["slow(not True)"],  # Not a literal
     ],
 )
 def test_failing_format_marks(invalid_marks):
