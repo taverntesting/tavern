@@ -22,6 +22,15 @@ class Tinctures:
     )
 
     def start_tinctures(self, stage: collections.abc.Mapping) -> None:
+        """
+        Run every tincture up to the point where it needs the response
+
+        Args:
+            stage: The stage that is about to be run
+
+        Raises:
+            exceptions.TinctureError: If a tincture returns without yielding
+        """
         self.needs_response = []
         results = [t(stage) for t in self.tinctures]
 
@@ -31,7 +40,12 @@ class Tinctures:
                 self.needs_response.append(
                     cast(Generator[None, tuple[Any, Any], None], r)
                 )
-                next(r)
+                try:
+                    next(r)
+                except StopIteration as e:
+                    raise exceptions.TinctureError(
+                        "Tincture returned without yielding"
+                    ) from e
 
     def end_tinctures(self, expected: collections.abc.Mapping, response) -> None:
         """
@@ -44,11 +58,6 @@ class Tinctures:
         Raises:
             exceptions.TinctureError: If a tincture yields more than once
         """
-        if self.needs_response is None:
-            raise RuntimeError(
-                "should not be called before accumulating tinctures which need a response"
-            )
-
         for n in self.needs_response:
             try:
                 n.send((expected, response))

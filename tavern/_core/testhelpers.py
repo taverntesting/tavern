@@ -105,8 +105,18 @@ def retry(stage: Mapping, test_block_config: TestConfig) -> Callable:
                         res = fn(*args, **kwargs)
                     except exceptions.BadSchemaError:
                         raise
-                    except (exceptions.EvalError, exceptions.UnexpectedKeysError):
-                        # A broken or disabled stage expression won't be fixed by a retry
+                    except (
+                        exceptions.DuplicateKeysError,
+                        exceptions.EvalError,
+                        exceptions.InvalidExtFunctionError,
+                        exceptions.InvalidFormattedJsonError,
+                        exceptions.MisplacedExtBlockException,
+                        exceptions.MissingFormatError,
+                        exceptions.MissingKeysError,
+                        exceptions.UnexpectedKeysError,
+                    ):
+                        # A mistake in the stage, or a broken or disabled stage expression,
+                        # won't be fixed by a retry
                         raise
                     except exceptions.FailIfError:
                         # 'fail_if' is a terminal state, there is no point retrying
@@ -153,16 +163,17 @@ def retry(stage: Mapping, test_block_config: TestConfig) -> Callable:
 
                             if retry_until:
                                 raise exceptions.TestFailError(
-                                    "Test '{}' failed: stage did not succeed and 'retry_until' was never true in {} retries: {}".format(
-                                        stage["name"], max_retries, retry_until
-                                    )
+                                    "Test '{}' failed: stage did not succeed and 'retry_until' was never true in {} retries: {}\nLast failure: {}".format(
+                                        stage["name"], max_retries, retry_until, e
+                                    ),
+                                    failures=getattr(e, "failures", None),
                                 ) from e
                             elif isinstance(e, exceptions.TestFailError):
                                 raise
                             else:
                                 raise exceptions.TestFailError(
-                                    "Test '{}' failed: stage did not succeed in {} retries.".format(
-                                        stage["name"], max_retries
+                                    "Test '{}' failed: stage did not succeed in {} retries.\nLast failure: {}".format(
+                                        stage["name"], max_retries, e
                                     )
                                 ) from e
                     else:
@@ -181,17 +192,18 @@ def maybe_format_max_retries(
 ) -> int:
     """Possibly handle max_retries validation"""
 
-    # Probably a format variable, or just invalid (in which case it will fail further down)
-    max_retries = int(format_keys(max_retries, test_block_config.variables))  # ty: ignore[invalid-argument-type]
+    formatted = format_keys(max_retries, test_block_config.variables)  # ty: ignore[invalid-argument-type]
 
-    # Missing type token will mean that max_retries is still a string and will fail here
-    # Could auto convert here as well, but keep it consistent and just fail
-    if not isinstance(max_retries, int):
+    try:
+        as_int = int(formatted)
+    except (ValueError, TypeError) as e:
         raise exceptions.InvalidRetryException(
-            f"Invalid type for max_retries - was {type(max_retries)}"
+            f"max_retries must be an integer, but got '{formatted}'"
+        ) from e
+
+    if as_int < 0:
+        raise exceptions.InvalidRetryException(
+            f"max_retries must not be negative, but got {as_int}"
         )
 
-    if max_retries < 0:
-        raise exceptions.InvalidRetryException("max_retries must be greater than 0")
-
-    return max_retries
+    return as_int

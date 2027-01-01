@@ -501,7 +501,9 @@ class RestRequest(BaseRequest):
             return self._prepared()
         except requests.exceptions.RequestException as e:
             logger.exception("Error running prepared request")
-            raise exceptions.RestRequestException from e
+            raise exceptions.RestRequestException(
+                f"Error running prepared request: {e}"
+            ) from e
 
     @property
     def request_vars(self) -> Box:

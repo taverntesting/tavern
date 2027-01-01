@@ -454,8 +454,10 @@ def _calculate_stage_strictness(
     stage_strictness_set: Any | None = None
 
     def update_stage_options(new_option: str) -> str:
-        if stage_strictness_set:
-            raise exceptions.DuplicateStrictError
+        if stage_strictness_set is not None:
+            raise exceptions.DuplicateStrictError(
+                f"'strict' was set for more than one type of response in stage '{stage['name']}'"
+            )
         logger.debug("Setting stage level strict setting: %s", new_option)
         return new_option
 
@@ -476,7 +478,9 @@ def _calculate_stage_strictness(
                     if response.get("strict", None) is not None
                 ]
                 if len(strict_values) > 1:
-                    raise exceptions.DuplicateStrictError
+                    raise exceptions.DuplicateStrictError(
+                        f"'strict' was set for more than one {response_block_name} in stage '{stage['name']}'"
+                    )
 
                 if strict_values:
                     stage_strictness_set = stage_strictness = update_stage_options(
@@ -515,25 +519,27 @@ class _TestRunner:
     test_spec: Mapping
 
     def run_stage(self, idx: int, stage, *, is_final: bool = False) -> Any:
-        tinctures = get_stage_tinctures(stage, self.test_spec, self.test_block_config)
-
         stage_config = self.test_block_config.with_strictness(
             self.default_global_strictness
         )
-        stage_config = stage_config.with_strictness(
-            _calculate_stage_strictness(stage, stage_config, self.test_spec)
-        )
-        # Wrap run_stage with retry helper
-        run_stage_with_retries = retry(stage, stage_config)(self.wrapped_run_stage)
-        partial = functools.partial(
-            run_stage_with_retries, stage, stage_config, tinctures
-        )
-        allure_name = "Stage {}: {}".format(
-            idx, format_keys(stage["name"], stage_config.variables)
-        )
-        step = wrap_step(allure_name, partial)
 
         try:
+            tinctures = get_stage_tinctures(
+                stage, self.test_spec, self.test_block_config
+            )
+            stage_config = stage_config.with_strictness(
+                _calculate_stage_strictness(stage, stage_config, self.test_spec)
+            )
+            # Wrap run_stage with retry helper
+            run_stage_with_retries = retry(stage, stage_config)(self.wrapped_run_stage)
+            partial = functools.partial(
+                run_stage_with_retries, stage, stage_config, tinctures
+            )
+            allure_name = "Stage {}: {}".format(
+                idx, format_keys(stage["name"], stage_config.variables)
+            )
+            step = wrap_step(allure_name, partial)
+
             return step()
         except exceptions.TavernException as e:
             e.stage = stage
