@@ -276,6 +276,61 @@ class TestContent:
             validate_content(nested_response, comparisons)
 
 
+class TestContentBooleans:
+    """True == 1 and False == 0 in Python, but not in a response"""
+
+    @pytest.fixture(name="response")
+    def fix_response(self):
+        class Response:
+            @staticmethod
+            def json():
+                return {"flag": True, "count": 1, "flags": [True], "counts": [0, 1]}
+
+        return Response()
+
+    @pytest.mark.parametrize(
+        ("jmespath", "operator", "expected"),
+        [
+            ("flag", "eq", 1),
+            ("count", "eq", True),
+            ("counts", "equals", [False, True]),
+            ("flag", "type", "int"),
+            ("flag", "type", "number"),
+            ("flags", "contains", 1),
+            ("count", "contained_by", [True]),
+        ],
+    )
+    def test_boolean_does_not_match_number(
+        self, response, jmespath, operator, expected
+    ):
+        comparisons = [
+            {"jmespath": jmespath, "operator": operator, "expected": expected}
+        ]
+        with pytest.raises(exceptions.JMESError):
+            validate_content(response, comparisons)
+
+    @pytest.mark.parametrize(
+        ("jmespath", "operator", "expected"),
+        [
+            ("flag", "ne", 1),
+            ("count", "not_equals", True),
+            ("flag", "eq", True),
+            ("count", "eq", 1.0),
+            ("counts", "eq", [0, 1]),
+            ("flag", "type", "bool"),
+            ("count", "type", "number"),
+            ("flags", "contains", True),
+            ("counts", "contains", 1),
+            ("count", "contained_by", [0, 1]),
+        ],
+    )
+    def test_matching_values(self, response, jmespath, operator, expected):
+        comparisons = [
+            {"jmespath": jmespath, "operator": operator, "expected": expected}
+        ]
+        validate_content(response, comparisons)
+
+
 class TestPykwalifyExtension:
     def test_validate_schema_correct(self, nested_response):
         correct_schema = dedent(
