@@ -31,6 +31,8 @@ def _ast_node_to_literal(node: ast.AST) -> Any:
     """Convert an AST node to its literal value"""
     if isinstance(node, ast.Constant):
         return node.value
+    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.UAdd | ast.USub):
+        return ast.literal_eval(node)
     elif isinstance(node, ast.List):
         return [_ast_node_to_literal(elem) for elem in node.elts]
     elif isinstance(node, ast.Dict):
