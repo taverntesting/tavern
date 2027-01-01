@@ -110,6 +110,9 @@ class ReprdError(TerminalRepr):
 
             try:
                 value_at_call = format_keys(var, keys)
+            except exceptions.BadSchemaError:
+                # Not a format variable, eg a yaml mapping like '{status: up}'
+                continue
             except exceptions.MissingFormatError:
                 missing.append(var)
                 value_at_call = "???"
@@ -255,7 +258,11 @@ class ReprdError(TerminalRepr):
         elif missing_format_vars:
             tw.line("Missing format vars for stage", red=True, bold=True)
         else:
-            self._print_formatted_stage(tw, stage)
+            try:
+                self._print_formatted_stage(tw, stage)
+            except exceptions.TavernException as e:
+                # An error from here would replace the report of the original one
+                tw.line(f"Unable to format stage: {e}", red=True, bold=True)
 
         tw.line("")
 

@@ -21,8 +21,10 @@ from tavern._core.loader import (
     ANYTHING,
     DictSentinel,
     FloatSentinel,
+    ForceIncludeToken,
     IncludeLoader,
     IntSentinel,
+    IntToken,
     ListSentinel,
     NumberSentinel,
     StrSentinel,
@@ -455,6 +457,27 @@ class TestFormatKeys:
 
         formatted = format_keys(to_format, Box(default_box=True))
         assert formatted == {"a": "{}"}
+
+    @pytest.mark.parametrize(
+        "to_format",
+        ("{text.missing}", "{text[missing]}", "{items[5]}", "{}"),
+    )
+    def test_missing_nested_value(self, to_format):
+        with pytest.raises(exceptions.MissingFormatError):
+            format_keys(to_format, {"text": "abc", "items": [1]})
+
+    @pytest.mark.parametrize("to_format", ("{text:d}", "{text!z}", "{items:d}"))
+    def test_invalid_format_string(self, to_format):
+        with pytest.raises(exceptions.BadSchemaError):
+            format_keys(to_format, {"text": "abc", "items": [1]})
+
+    def test_invalid_type_conversion(self):
+        with pytest.raises(exceptions.BadSchemaError, match="'abc' with !int"):
+            format_keys(IntToken("{text}"), {"text": "abc"})
+
+    def test_force_include_missing(self):
+        with pytest.raises(exceptions.MissingFormatError):
+            format_keys(ForceIncludeToken("{missing}"), {})
 
 
 class TestRecurseAccess:
