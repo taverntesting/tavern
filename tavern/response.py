@@ -297,7 +297,7 @@ class BaseResponse(metaclass=abc.ABCMeta):
 
         saved = {}
 
-        if not save_from:
+        if save_from is None:
             self._adderr("No %s in response (wanted to save %s)", key, to_save)
             return {}
 
