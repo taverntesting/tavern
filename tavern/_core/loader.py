@@ -48,7 +48,7 @@ class RememberComposer(Composer):
         self.get_event()
 
         # Compose the root node.
-        node = self.compose_node(None, None)  # ty: ignore[invalid-argument-type]
+        node = self.compose_node(None, None)
 
         # Drop the DOCUMENT-END event.
         self.get_event()
