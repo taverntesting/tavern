@@ -228,14 +228,12 @@ def get_request_args(rspec: dict, test_block_config: TestConfig) -> dict:
     # eg https://openid.net/specs/openid-connect-core-1_0.html#ClaimsParameter
     # > ...represented in an OAuth 2.0 request as UTF-8 encoded JSON (which ends
     # > up being form-urlencoded when passed as an OAuth parameter)
-    for key, value in request_args.get("params", {}).items():
-        if not isinstance(value, str):
-            if key == "$ext":
-                logger.debug("Skipping converting of ext function (%s)", value)
-                continue
-
-        if isinstance(value, dict):
-            request_args["params"][key] = quote_plus(json.dumps(value))
+    update_from_ext(request_args, ["params"])
+    params = request_args.get("params")
+    if isinstance(params, dict):
+        for key, value in params.items():
+            if isinstance(value, dict):
+                params[key] = quote_plus(json.dumps(value))
 
     optional = {"verify", "stream"}
 
@@ -431,7 +429,7 @@ class RestRequest(BaseRequest):
         request_args = get_request_args(rspec, test_block_config)
         update_from_ext(
             request_args,
-            RestRequest.optional_in_file + ["url"],
+            [k for k in RestRequest.optional_in_file if k != "params"] + ["url"],
         )
 
         # Used further down, but pop it asap to avoid unwanted side effects

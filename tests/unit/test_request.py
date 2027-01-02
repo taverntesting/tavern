@@ -13,6 +13,7 @@ from requests.cookies import RequestsCookieJar
 from tavern._core import exceptions
 from tavern._core.extfunctions import update_from_ext
 from tavern._core.files import FileSendSpec
+from tavern._core.loader import ForceIncludeToken
 from tavern._plugins.rest.request import (
     RestRequest,
     _check_allow_redirects,
@@ -366,6 +367,126 @@ class TestExtFunctions:
         update_from_ext(req, ["json"])
 
         assert req["json"] == dict(**to_copy, **original_json)
+
+    def test_nested_ext_in_list_merges_mapping(self, req):
+        """$ext inside a list item merges returned mapping into sibling keys (#563)."""
+        req["json"] = [
+            {
+                "some_id": 123,
+                "gender": "Female",
+                "$ext": {
+                    "function": "copy:copy",
+                    "extra_args": [{"building": "01"}],
+                },
+            }
+        ]
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == [{"some_id": 123, "gender": "Female", "building": "01"}]
+
+    def test_nested_ext_in_list_replaces_when_no_siblings(self, req):
+        """$ext as the sole key in a list item replaces that element."""
+        req["json"] = [{"$ext": {"function": "copy:copy", "extra_args": ["scalar"]}}]
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == ["scalar"]
+
+    def test_nested_ext_in_nested_dict(self, req):
+        """$ext inside nested dicts resolves recursively."""
+        req["json"] = {
+            "outer": {
+                "inner": {"$ext": {"function": "copy:copy", "extra_args": [{"a": 1}]}},
+                "keep": True,
+            }
+        }
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == {"outer": {"inner": {"a": 1}, "keep": True}}
+
+    def test_nested_ext_non_mapping_with_siblings_raises(self, req):
+        """Non-mapping $ext return alongside sibling keys raises BadSchemaError."""
+        req["json"] = [
+            {
+                "some_id": 123,
+                "$ext": {"function": "copy:copy", "extra_args": ["scalar"]},
+            }
+        ]
+
+        with pytest.raises(exceptions.BadSchemaError):
+            update_from_ext(req, ["json"])
+
+    def test_nested_ext_leaves_tuples_untouched(self, req):
+        """Tuples (e.g. from !force_include) are not recursed into."""
+        literal_tuple = ({"$ext": "not_a_function"},)
+        req["json"] = {"payload": literal_tuple}
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == {"payload": literal_tuple}
+
+    def test_nested_ext_reused_dict_in_list(self, req):
+        """Reusing the same $ext dict object twice resolves both entries without mutating input."""
+        shared_item = {
+            "$ext": {"function": "copy:copy", "extra_args": [{"building": "01"}]}
+        }
+        req["json"] = [shared_item, shared_item]
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == [{"building": "01"}, {"building": "01"}]
+        assert "$ext" in shared_item
+
+    def test_nested_ext_skips_force_included_variables(self, req, includes):
+        """$ext inside force-included variables (e.g. saved response data) is sent literally."""
+        del req["data"]
+        saved_dict = {
+            "nested": {"$ext": {"function": "nonexistent.module:should_not_run"}}
+        }
+        saved_list = [{"$ext": {"function": "nonexistent.module:should_not_run"}}]
+        includes.variables["saved_dict"] = saved_dict
+        includes.variables["saved_list"] = saved_list
+        req["json"] = {
+            "from_dict": ForceIncludeToken("{saved_dict}"),
+            "from_list": ForceIncludeToken("{saved_list}"),
+            "from_spec": {"$ext": {"function": "copy:copy", "extra_args": ["ok"]}},
+        }
+
+        mock_session = Mock(spec=requests.Session, cookies=RequestsCookieJar())
+        rr = RestRequest(mock_session, req, includes)
+
+        assert rr.request_vars["json"] == {
+            "from_dict": saved_dict,
+            "from_list": saved_list,
+            "from_spec": "ok",
+        }
+
+    def test_nested_ext_in_params(self, req, includes):
+        """Nested $ext inside REST params resolves before JSON/URL encoding."""
+        req["params"] = {
+            "filter": {
+                "$ext": {
+                    "function": "copy:copy",
+                    "extra_args": [{"status": "open"}],
+                }
+            },
+            "token": {
+                "$ext": {
+                    "function": "copy:copy",
+                    "extra_args": ["abc123"],
+                }
+            },
+        }
+
+        mock_session = Mock(spec=requests.Session, cookies=RequestsCookieJar())
+        rr = RestRequest(mock_session, req, includes)
+
+        assert rr.request_vars["params"] == {
+            "filter": "%7B%22status%22%3A+%22open%22%7D",
+            "token": "abc123",
+        }
 
 
 class TestOptionalDefaults:
