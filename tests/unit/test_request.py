@@ -13,6 +13,7 @@ from requests.cookies import RequestsCookieJar
 from tavern._core import exceptions
 from tavern._core.extfunctions import update_from_ext
 from tavern._core.files import FileSendSpec
+from tavern._core.loader import ForceIncludeToken
 from tavern._plugins.rest.request import (
     RestRequest,
     _check_allow_redirects,
@@ -425,6 +426,67 @@ class TestExtFunctions:
         update_from_ext(req, ["json"])
 
         assert req["json"] == {"payload": literal_tuple}
+
+    def test_nested_ext_reused_dict_in_list(self, req):
+        """Reusing the same $ext dict object twice resolves both entries without mutating input."""
+        shared_item = {
+            "$ext": {"function": "copy:copy", "extra_args": [{"building": "01"}]}
+        }
+        req["json"] = [shared_item, shared_item]
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == [{"building": "01"}, {"building": "01"}]
+        assert "$ext" in shared_item
+
+    def test_nested_ext_skips_force_included_variables(self, req, includes):
+        """$ext inside force-included variables (e.g. saved response data) is sent literally."""
+        del req["data"]
+        saved_dict = {
+            "nested": {"$ext": {"function": "nonexistent.module:should_not_run"}}
+        }
+        saved_list = [{"$ext": {"function": "nonexistent.module:should_not_run"}}]
+        includes.variables["saved_dict"] = saved_dict
+        includes.variables["saved_list"] = saved_list
+        req["json"] = {
+            "from_dict": ForceIncludeToken("{saved_dict}"),
+            "from_list": ForceIncludeToken("{saved_list}"),
+            "from_spec": {"$ext": {"function": "copy:copy", "extra_args": ["ok"]}},
+        }
+
+        mock_session = Mock(spec=requests.Session, cookies=RequestsCookieJar())
+        rr = RestRequest(mock_session, req, includes)
+
+        assert rr.request_vars["json"] == {
+            "from_dict": saved_dict,
+            "from_list": saved_list,
+            "from_spec": "ok",
+        }
+
+    def test_nested_ext_in_params(self, req, includes):
+        """Nested $ext inside REST params resolves before JSON/URL encoding."""
+        req["params"] = {
+            "filter": {
+                "$ext": {
+                    "function": "copy:copy",
+                    "extra_args": [{"status": "open"}],
+                }
+            },
+            "token": {
+                "$ext": {
+                    "function": "copy:copy",
+                    "extra_args": ["abc123"],
+                }
+            },
+        }
+
+        mock_session = Mock(spec=requests.Session, cookies=RequestsCookieJar())
+        rr = RestRequest(mock_session, req, includes)
+
+        assert rr.request_vars["params"] == {
+            "filter": "%7B%22status%22%3A+%22open%22%7D",
+            "token": "abc123",
+        }
 
 
 class TestOptionalDefaults:

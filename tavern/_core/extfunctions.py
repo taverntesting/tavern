@@ -4,6 +4,9 @@ import logging
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from box.box import Box
+from box.box_list import BoxList
+
 from tavern._core import exceptions
 
 from .dict_util import deep_dict_merge
@@ -146,14 +149,15 @@ def _get_ext_values(ext: Mapping) -> tuple[Callable, Iterable, Mapping]:
 
 def _resolve_nested_ext(value: Any) -> Any:
     """Recursively resolve ``$ext`` blocks inside dicts and lists."""
+    if isinstance(value, (Box, BoxList)):
+        return value
+
     if isinstance(value, dict):
-        has_ext = "$ext" in value
-        ext = value.pop("$ext") if has_ext else None
-        resolved = {k: _resolve_nested_ext(v) for k, v in value.items()}
-        if not has_ext:
+        resolved = {k: _resolve_nested_ext(v) for k, v in value.items() if k != "$ext"}
+        if "$ext" not in value:
             return resolved
 
-        ext_result = get_wrapped_create_function(ext)()
+        ext_result = get_wrapped_create_function(value["$ext"])()
         if isinstance(ext_result, Mapping):
             return deep_dict_merge(resolved, ext_result)
         if resolved:
