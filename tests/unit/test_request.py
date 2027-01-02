@@ -367,6 +367,65 @@ class TestExtFunctions:
 
         assert req["json"] == dict(**to_copy, **original_json)
 
+    def test_nested_ext_in_list_merges_mapping(self, req):
+        """$ext inside a list item merges returned mapping into sibling keys (#563)."""
+        req["json"] = [
+            {
+                "some_id": 123,
+                "gender": "Female",
+                "$ext": {
+                    "function": "copy:copy",
+                    "extra_args": [{"building": "01"}],
+                },
+            }
+        ]
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == [{"some_id": 123, "gender": "Female", "building": "01"}]
+
+    def test_nested_ext_in_list_replaces_when_no_siblings(self, req):
+        """$ext as the sole key in a list item replaces that element."""
+        req["json"] = [{"$ext": {"function": "copy:copy", "extra_args": ["scalar"]}}]
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == ["scalar"]
+
+    def test_nested_ext_in_nested_dict(self, req):
+        """$ext inside nested dicts resolves recursively."""
+        req["json"] = {
+            "outer": {
+                "inner": {"$ext": {"function": "copy:copy", "extra_args": [{"a": 1}]}},
+                "keep": True,
+            }
+        }
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == {"outer": {"inner": {"a": 1}, "keep": True}}
+
+    def test_nested_ext_non_mapping_with_siblings_raises(self, req):
+        """Non-mapping $ext return alongside sibling keys raises BadSchemaError."""
+        req["json"] = [
+            {
+                "some_id": 123,
+                "$ext": {"function": "copy:copy", "extra_args": ["scalar"]},
+            }
+        ]
+
+        with pytest.raises(exceptions.BadSchemaError):
+            update_from_ext(req, ["json"])
+
+    def test_nested_ext_leaves_tuples_untouched(self, req):
+        """Tuples (e.g. from !force_include) are not recursed into."""
+        literal_tuple = ({"$ext": "not_a_function"},)
+        req["json"] = {"payload": literal_tuple}
+
+        update_from_ext(req, ["json"])
+
+        assert req["json"] == {"payload": literal_tuple}
+
 
 class TestOptionalDefaults:
     @pytest.mark.parametrize("verify", (True, False))

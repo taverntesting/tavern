@@ -144,6 +144,30 @@ def _get_ext_values(ext: Mapping) -> tuple[Callable, Iterable, Mapping]:
     return func, args, kwargs
 
 
+def _resolve_nested_ext(value: Any) -> Any:
+    """Recursively resolve ``$ext`` blocks inside dicts and lists."""
+    if isinstance(value, dict):
+        has_ext = "$ext" in value
+        ext = value.pop("$ext") if has_ext else None
+        resolved = {k: _resolve_nested_ext(v) for k, v in value.items()}
+        if not has_ext:
+            return resolved
+
+        ext_result = get_wrapped_create_function(ext)()
+        if isinstance(ext_result, Mapping):
+            return deep_dict_merge(resolved, ext_result)
+        if resolved:
+            raise exceptions.BadSchemaError(
+                "External function returned a non-mapping value for a dict with sibling keys"
+            )
+        return ext_result
+
+    if isinstance(value, list):
+        return [_resolve_nested_ext(item) for item in value]
+
+    return value
+
+
 def update_from_ext(request_args: dict, keys_to_check: list[str]) -> None:
     """
     Updates the request_args dict with any values from external functions
@@ -153,7 +177,6 @@ def update_from_ext(request_args: dict, keys_to_check: list[str]) -> None:
         keys_to_check: list of keys in request to possibly update from
     """
 
-    new_args = {}
     logger = _getlogger()
 
     for key in keys_to_check:
@@ -163,15 +186,4 @@ def update_from_ext(request_args: dict, keys_to_check: list[str]) -> None:
             logger.debug("No %s block", key)
             continue
 
-        try:
-            pop = block.pop("$ext")
-        except (KeyError, AttributeError, TypeError):
-            logger.debug("No ext functions in %s block", key)
-            continue
-
-        func = get_wrapped_create_function(pop)
-        new_args[key] = func()
-
-    merged_args = deep_dict_merge(request_args, new_args)
-
-    request_args.update(**merged_args)
+        request_args[key] = _resolve_nested_ext(block)
